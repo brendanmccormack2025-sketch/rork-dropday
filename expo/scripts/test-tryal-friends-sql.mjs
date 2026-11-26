@@ -222,6 +222,12 @@ if (!BIN) {
       if (/ERROR/.test(t1.stderr + t2.stderr)) console.log((t1.stderr + t2.stderr).split("\n").filter((l) => /ERROR/.test(l)).slice(0, 8).join("\n"));
       eq("the Tryal-friends migration applies cleanly, and again (idempotent)", [/ERROR/.test(t1.stderr), /ERROR/.test(t2.stderr)], [false, false]);
 
+      // ── PER-POST TRYAL (migration-trial-per-post.sql) runs right after it; posts default to on Tryal, so everything below is unchanged ──
+      const pp = join(sqlDir, "migration-trial-per-post.sql");
+      const pp1 = psqlFile("t", pp), pp2 = psqlFile("t", pp);
+      if (/ERROR/.test(pp1.stderr + pp2.stderr)) console.log((pp1.stderr + pp2.stderr).split("\n").filter((l) => /ERROR/.test(l)).slice(0, 8).join("\n"));
+      eq("the per-post Tryal migration applies cleanly, and again (idempotent)", [/ERROR/.test(pp1.stderr), /ERROR/.test(pp2.stderr)], [false, false]);
+
       const supporter = (creator, viewer) => q(`select public.trial_is_supporter('${U(creator)}','${U(viewer)}')`);
       const readable = (viewer, post) => as(U(viewer), `select count(*) from public.posts where id='${P(post)}'`).out;
       const like = (viewer, post) => Q(`insert into public.likes (user_id, post_id) values ('${U(viewer)}','${P(post)}') on conflict do nothing`);
@@ -292,7 +298,7 @@ if (!BIN) {
       // ── 6. re-running migrations can never put back the friends-only chat_conversation_for ──
       {
         const { FILES } = await import("./apply-migrations.mjs");
-        const REDEFINED = ["chat_conversation_for", "my_conversations", "chat_messages_guard", "my_controls", "set_dm_policy", "get_feed_engine", "trial_is_silenced", "trial_post_score_details", "posts_testing_readable"];
+        const REDEFINED = ["chat_conversation_for", "my_conversations", "chat_messages_guard", "my_controls", "set_dm_policy", "get_feed_engine", "recovery_attach_boost", "trial_is_silenced", "trial_post_score_details", "posts_testing_readable"];
         const defs = () => q(`select md5(string_agg(pg_get_functiondef(p.oid), '|' order by p.proname, p.oid::text)) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname in (${REDEFINED.map((n) => `'${n}'`).join(",")})`);
         const before = defs();
         const lines = [];
@@ -303,6 +309,29 @@ if (!BIN) {
         eq("...and every function migration-tryal-friends.sql redefines is exactly its version again (nothing reverted)", defs(), before);
         fanSetup();
         eq("...and two adult strangers can still message each other, an adult and a minor still cannot", [msg(9, 10).ok, msg(9, 13).ok], [true, false]);
+      }
+
+      // ── 7. PER-POST TRYAL: a normal post (on_trial = false) ──
+      {
+        setup();
+        const mkNormalAs = (n, creator) => as(U(creator), `insert into public.posts (id, user_id, media_url, media_type, on_trial) values ('${P(n)}','${U(creator)}','https://x.supabase.co/storage/v1/object/public/drops/p${n}.mp4','video', false)`);
+        const mkTrialAs = (n, creator) => as(U(creator), `insert into public.posts (id, user_id, media_url, media_type) values ('${P(n)}','${U(creator)}','https://x.supabase.co/storage/v1/object/public/drops/p${n}.mp4','video')`);
+        ok("an app can post a normal post", mkNormalAs(60, 1).ok);
+        ok("an app posting without the flag gets a post on Tryal (old builds unchanged)", mkTrialAs(61, 1).ok);
+        eq("normal post: live at once, never testing", q(`select status || ',' || on_trial || ',' || (survived_at is not null) || ',' || (distribution_expires_at > now()) from public.posts where id='${P(60)}'`), "survived,false,true,true");
+        eq("post without the flag: on Tryal, testing", q(`select status || ',' || on_trial from public.posts where id='${P(61)}'`), "trial,true");
+        eq("the normal post gets no testers and no trial state", [q(`select count(*) from public.trial_assignments where post_id='${P(60)}'`), q(`select count(*) from public.trial_post_state where post_id='${P(60)}'`)], ["0", "0"]);
+        const has = (viewer, n) => feed(U(viewer)).includes(P(n));
+        eq("known people (phone both ways, email, friend) get the NORMAL post", [has(2, 60), has(8, 60), has(5, 60), has(3, 60)], [true, true, true, true]);
+        eq("...but never someone on the hide list", has(4, 60), false);
+        eq("...and never the post on Tryal", [has(2, 61), has(8, 61), has(5, 61), has(3, 61), has(4, 61)], [false, false, false, false, false]);
+        ok("strangers can see the normal post too", STRANGERS.some((v) => has(v, 60)));
+        ok("a known person gets it near the top of the feed", feed(U(3)).indexOf(P(60)) === 0);
+        ok("the choice cannot be switched after posting", (as(U(1), `update public.posts set on_trial = true where id='${P(60)}'`), true) && q(`select on_trial from public.posts where id='${P(60)}'`) === "f");
+        Q("select public.run_trial_engine()");
+        eq("the engine never judges or deletes it", q(`select status from public.posts where id='${P(60)}'`), "survived");
+        const rid = `cccccccc-0000-0000-0000-000000000001`;
+        ok("a reaction to a normal post is still possible and is stored as on Tryal (reactions follow their parent)", as(U(3), `insert into public.posts (id, user_id, media_url, media_type, parent_post_id, on_trial) values ('${rid}','${U(3)}','u','video','${P(60)}', false)`).ok && q(`select on_trial from public.posts where id='${rid}'`) === "t");
       }
 
       ok("the new internals are not callable by apps", ["trial_is_supporter(gen_random_uuid(), gen_random_uuid())", "trial_supporter_creators(gen_random_uuid())", "trial_is_fan(gen_random_uuid(), gen_random_uuid())", "chat_check_stranger(gen_random_uuid(), gen_random_uuid())"].every((f) => !as(U(6), `select public.${f}`).ok));
