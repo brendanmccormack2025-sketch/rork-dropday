@@ -1,3 +1,6 @@
+> **ON HOLD (Nov 26, 2026): the Money tab is scrapped for now.** Nothing in this plan is built on this branch; the Money code on
+> branches `money-v1` / `money-v1-board` is not merged and its SQL must not be run. Kept only as a record.
+
 # PLAN-CLIPS (revision 2): the "Money" tab
 
 Status: plan only. No code, SQL, config or dependency is changed by this file.
