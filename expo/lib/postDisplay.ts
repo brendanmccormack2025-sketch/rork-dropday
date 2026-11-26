@@ -6,7 +6,19 @@
 /** The green SURVIVED banner shows for this long after survived_at, then the post is a normal profile post. */
 export const SURVIVED_BANNER_MS = 24 * 60 * 60 * 1000;
 
-type StatusPost = { status?: string | null; survived_at?: string | null };
+type StatusPost = { status?: string | null; survived_at?: string | null; created_at?: string | null; on_trial?: boolean | null };
+
+/**
+ * A NORMAL post: the creator did not put it on Tryal (posts.on_trial = false, migration-trial-per-post.sql). The server makes it
+ * live at once as status 'survived' with survived_at = created_at, so it can be told apart without reading the column: a post on
+ * Tryal can only survive after it was created. It never shows a SURVIVED badge.
+ */
+export function isNormalPost(p: StatusPost): boolean {
+  if (p.on_trial === false) return true;
+  if (!p.survived_at || !p.created_at) return false;
+  const s = Date.parse(p.survived_at), c = Date.parse(p.created_at);
+  return Number.isFinite(s) && Number.isFinite(c) && s === c;
+}
 
 /** A post that survived at some point (status 'survived', or 'expired' after the window). */
 export function hasSurvivedPost(p: StatusPost): boolean {
@@ -15,7 +27,7 @@ export function hasSurvivedPost(p: StatusPost): boolean {
 
 /** SURVIVED banner: only during the 24 hours after survived_at. Never for other statuses, never without survived_at. */
 export function showSurvivedBanner(p: StatusPost, nowMs: number): boolean {
-  if (!hasSurvivedPost(p)) return false;
+  if (!hasSurvivedPost(p) || isNormalPost(p)) return false;
   const at = Date.parse(p.survived_at as string);
   if (!Number.isFinite(at)) return false;
   return nowMs - at < SURVIVED_BANNER_MS;

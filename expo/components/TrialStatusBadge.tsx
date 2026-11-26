@@ -28,12 +28,15 @@ export function TrialStatusBadge({
   distributionExpiresAt,
   queuePosition,
   survivedAt,
+  createdAt,
 }: {
   status: Post["status"];
   /** Kept for callers; the banner window now comes from survivedAt. */
   distributionExpiresAt?: string | null;
   /** When the post survived: SURVIVED shows for the 24 hours after this, then nothing. */
   survivedAt?: string | null;
+  /** With survivedAt: a normal post (not put on Tryal) has survived_at = created_at and gets no badge. */
+  createdAt?: string | null;
   /** For a queued post: 1 = up next. */
   queuePosition?: number | null;
 }) {
@@ -41,7 +44,7 @@ export function TrialStatusBadge({
   // SURVIVED is a 24-hour banner after survived_at; after that (status 'expired' internally) the post carries no badge.
   // "Expired" is never shown.
   if (shown === "expired" || shown === "survived") {
-    if (!showSurvivedBanner({ status: shown, survived_at: survivedAt ?? null }, Date.now())) return null;
+    if (!showSurvivedBanner({ status: shown, survived_at: survivedAt ?? null, created_at: createdAt ?? null }, Date.now())) return null;
     shown = "survived";
   }
   // Unknown statuses render no badge instead of crashing.

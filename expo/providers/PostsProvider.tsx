@@ -1734,6 +1734,8 @@ export const [PostsProvider, usePosts] = createContextHook(() => {
       isMature?: boolean;
       /** Per-post follower-visibility override. Undefined → use the creator's profile default. */
       followerVisibility?: boolean;
+      /** Put it on Tryal (stranger-only test). false = a normal post: no test, may reach people the creator knows. Default true. */
+      onTrial?: boolean;
       /** Temporary file (a rendered mp4) to delete once the post is saved. */
       cleanupUri?: string;
       /** Used if uploading `uri` (the rendered file) fails: post the source clips the old way. */
@@ -2023,6 +2025,10 @@ export const [PostsProvider, usePosts] = createContextHook(() => {
       if (input.trimData && input.trimData.length > 0) {
         row.trim_data = input.trimData;
       }
+      // Per-post Tryal: only sent for a normal root post (the column defaults to true = on Tryal).
+      if (input.onTrial === false && !input.parentPostId) {
+        row.on_trial = false;
+      }
       if (input.textOverlays && input.textOverlays.length > 0) {
         row.text_overlays = input.textOverlays;
       }
@@ -2143,8 +2149,8 @@ export const [PostsProvider, usePosts] = createContextHook(() => {
       // Only insert into the main fyp feed cache for root Drops (no parent).
       // Reactions are NOT part of the fyp feed — they live in the reaction-tree.
       if (!newPost.parent_post_id) {
-        // Publish succeeded: show the "on Trial" banner (never on failure).
-        setPostedBannerAt(Date.now());
+        // Publish succeeded: show the "on Tryal" banner (never on failure, never for a normal post).
+        if (variables.onTrial !== false) setPostedBannerAt(Date.now());
         patchFyp((old) => {
           if (!old) return [newPost];
           return swapOptimistic(old, variables.optimisticTempId, newPost);

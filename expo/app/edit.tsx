@@ -524,6 +524,8 @@ export default function EditScreen() {
   const [isMature, setIsMature] = useState<boolean>(false);
   // No follower system: new posts are always created with follower_visibility false.
   const followerVisibility = false;
+  // Per-post Tryal: off by default; when on, only strangers see it and it has to survive.
+  const [onTrial, setOnTrial] = useState<boolean>(false);
 
   // ── Drag-to-trash tracking ───────────────────────────────────────────────
   const [dragOverlayInfo, setDragOverlayInfo] = useState<{
@@ -4360,6 +4362,7 @@ export default function EditScreen() {
         thumbnailUri: thumbnailUri ?? undefined,
         isMature,
         followerVisibility,
+        onTrial: reactingTo ? undefined : onTrial,
         cleanupUri: rendered?.uri,
         // If the rendered file cannot be uploaded: the old way, from the source clips.
         renderedFallback: rendered
@@ -4449,7 +4452,7 @@ export default function EditScreen() {
       setUploading(false);
       // DO NOT re-throw and DO NOT navigate.
     }
-  }, [clips, draftId, textOverlays, isMature, followerVisibility, createPost, addOptimisticPost, updateOptimisticProgress, generateThumbnail, router, reactingTo, rootDropId, user?.id]);
+  }, [clips, draftId, textOverlays, isMature, followerVisibility, onTrial, createPost, addOptimisticPost, updateOptimisticProgress, generateThumbnail, router, reactingTo, rootDropId, user?.id]);
 
   useEffect(() => { executeSaveDraftRef.current = executeSaveDraft; }, [executeSaveDraft]);
   // Assigned during render (not in an effect) so it is never a render behind: Post uses it after waiting for captions.
@@ -5230,9 +5233,24 @@ export default function EditScreen() {
             </View>
           )}
           {!reactingTo && (
-            <UiText style={styles.trialNote}>
-              On Tryal, people who don't know you test your video. If it survives, it's pushed to more people for 24 hours.
-            </UiText>
+            <View style={styles.matureRow}>
+              <View style={styles.matureLabelWrap}>
+                <UiText style={styles.matureLabel}>Put it on Tryal</UiText>
+                <UiText style={styles.matureHint}>
+                  {onTrial
+                    ? "Only people who don't know you see it. If it survives, it's pushed to more people for 24 hours. If not, it's deleted."
+                    : "Off: a normal post. Everyone can see it, including people you know."}
+                </UiText>
+              </View>
+              <Switch
+                value={onTrial}
+                onValueChange={setOnTrial}
+                trackColor={{ false: theme.border, true: theme.accent }}
+                thumbColor="#fff"
+                ios_backgroundColor={theme.border}
+                accessibilityLabel="Put it on Tryal"
+              />
+            </View>
           )}
           <View style={styles.matureRow}>
             <View style={styles.matureLabelWrap}>
