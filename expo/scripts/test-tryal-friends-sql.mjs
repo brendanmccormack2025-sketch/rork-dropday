@@ -160,7 +160,7 @@ if (!BIN) {
       const wipe = () => Q(`delete from public.message_post_opens; delete from public.chat_messages; delete from public.chat_reads; delete from public.chat_conversations; delete from public.friend_requests; delete from public.friendships;
         delete from public.user_blocks; delete from public.hide_from_list; delete from public.contact_hashes; delete from public.contact_email_hashes; delete from public.user_phone_hash;
         delete from public.trial_assignments; delete from public.trial_post_state; delete from public.viewer_creator_affinity; delete from public.post_raw_views; delete from public.post_view_stats; delete from public.post_qualified_views;
-        delete from public.likes; delete from public.notifications; delete from public.trial_media_delete_queue; delete from public.trial_bar_samples; delete from public.posts where id not in ('${P(90)}','${P(91)}')`);
+        delete from public.likes; delete from public.notifications; delete from public.trial_media_delete_queue; delete from public.trial_bar_samples; delete from public.trial_results; delete from public.posts where id not in ('${P(90)}','${P(91)}')`);
       const feed = (uid, limit = 100) => as(uid, `select coalesce(string_agg(post_id::text, ',' order by "position"), '') from public.get_feed_engine(${limit}, 0) where post_id is not null`).out.split(",").filter(Boolean);
       const activate = () => {
         Q(`insert into public.posts (id, user_id, media_url, media_type) values ('${P(80)}','${U(12)}','u','video') on conflict do nothing; update public.posts set status='expired' where id='${P(80)}'`);
@@ -227,6 +227,10 @@ if (!BIN) {
       const pp1 = psqlFile("t", pp), pp2 = psqlFile("t", pp);
       if (/ERROR/.test(pp1.stderr + pp2.stderr)) console.log((pp1.stderr + pp2.stderr).split("\n").filter((l) => /ERROR/.test(l)).slice(0, 8).join("\n"));
       eq("the per-post Tryal migration applies cleanly, and again (idempotent)", [/ERROR/.test(pp1.stderr), /ERROR/.test(pp2.stderr)], [false, false]);
+      const tr = join(sqlDir, "migration-trial-results.sql");
+      const tr1 = psqlFile("t", tr), tr2 = psqlFile("t", tr);
+      if (/ERROR/.test(tr1.stderr + tr2.stderr)) console.log((tr1.stderr + tr2.stderr).split("\n").filter((l) => /ERROR/.test(l)).slice(0, 8).join("\n"));
+      eq("the Tryal results migration applies cleanly, and again (idempotent)", [/ERROR/.test(tr1.stderr), /ERROR/.test(tr2.stderr)], [false, false]);
 
       const supporter = (creator, viewer) => q(`select public.trial_is_supporter('${U(creator)}','${U(viewer)}')`);
       const readable = (viewer, post) => as(U(viewer), `select count(*) from public.posts where id='${P(post)}'`).out;
@@ -332,6 +336,28 @@ if (!BIN) {
         eq("the engine never judges or deletes it", q(`select status from public.posts where id='${P(60)}'`), "survived");
         const rid = `cccccccc-0000-0000-0000-000000000001`;
         ok("a reaction to a normal post is still possible and is stored as on Tryal (reactions follow their parent)", as(U(3), `insert into public.posts (id, user_id, media_url, media_type, parent_post_id, on_trial) values ('${rid}','${U(3)}','u','video','${P(60)}', false)`).ok && q(`select on_trial from public.posts where id='${rid}'`) === "t");
+      }
+
+      // ── 8. TRYAL RESULTS: every verdict is kept for the creator, a failed post's too ──
+      {
+        setup();
+        const mk = (n) => Q(`insert into public.posts (id, user_id, media_url, media_type, caption, thumbnail_url) values ('${P(n)}','${U(1)}','u','video','clip ${n}','https://x/t${n}.jpg')`);
+        mk(70); mk(71);
+        const watch = (post, viewer, completed) => Q(`insert into public.post_view_stats (post_id, viewer_id, watch_ms, duration_ms, completed) values ('${P(post)}','${U(viewer)}', 9000, 10000, ${completed}) on conflict do nothing`);
+        watch(70, 6, true); watch(70, 7, false); watch(70, 9, true); watch(70, 2, true);   // 2 = a phone contact: never counts
+        Q(`insert into public.likes (user_id, post_id) values ('${U(6)}','${P(70)}') on conflict do nothing`);
+        watch(71, 10, false); watch(71, 11, false);
+        Q(`select public.trial_apply_decision('${P(70)}', 'survived')`);
+        Q(`select public.trial_apply_decision('${P(71)}', 'failed')`);
+        eq("the failed post is deleted", q(`select count(*) from public.posts where id='${P(71)}'`), "0");
+        eq("survived result: strangers, watched, finished, liked (the contact never counts)", q(`select verdict||','||strangers||','||watched||','||finished||','||liked||','||coalesce(caption,'') from public.trial_results where post_id='${P(70)}'`), "survived,3,3,2,1,clip 70");
+        eq("failed result kept, caption kept, no thumbnail", q(`select verdict||','||strangers||','||finished||','||coalesce(caption,'')||','||(thumbnail_url is null) from public.trial_results where post_id='${P(71)}'`), "failed,2,0,clip 71,true");
+        eq("the creator reads their own results", as(U(1), "select count(*) from public.trial_results").out, "2");
+        eq("nobody else can", [as(U(6), "select count(*) from public.trial_results").out, as(U(2), "select count(*) from public.trial_results").out], ["0", "0"]);
+        ok("an app cannot write results", !as(U(1), `insert into public.trial_results (post_id, creator_id, verdict) values (gen_random_uuid(), '${U(1)}', 'survived')`).ok);
+        eq("a failure still sends no notification", q(`select count(*) from public.notifications where recipient_id='${U(1)}' and post_id='${P(71)}'`), "0");
+        Q(`select public.trial_apply_decision('${P(70)}', 'survived')`);
+        eq("one result per post", q(`select count(*) from public.trial_results where post_id='${P(70)}'`), "1");
       }
 
       ok("the new internals are not callable by apps", ["trial_is_supporter(gen_random_uuid(), gen_random_uuid())", "trial_supporter_creators(gen_random_uuid())", "trial_is_fan(gen_random_uuid(), gen_random_uuid())", "chat_check_stranger(gen_random_uuid(), gen_random_uuid())"].every((f) => !as(U(6), `select public.${f}`).ok));
