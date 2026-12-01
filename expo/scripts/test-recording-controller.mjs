@@ -82,6 +82,36 @@ function rig(opts = {}) {
   eq("the states went idle -> recording -> stopping -> idle", r.states, ["recording", "stopping", "idle"]);
 }
 
+// ── a refused first start (the audio session was taken back) is retried once, and the reason is logged ──
+{
+  const r = rig();
+  let refuse = 1; const failures = [];
+  const realRecord = r.deps.record;
+  r.deps.record = (max) => { if (refuse > 0) { refuse--; r.log.push(`record(${max})`); return Promise.reject(new Error("CameraRecordingFailedException")); } return realRecord(max); };
+  r.deps.onRecordFailure = (e, info) => failures.push(`${e.message}:${info.retried}`);
+  const c = new RecordingController(r.deps);
+  c.toggle();
+  for (let i = 0; i < 6; i++) await tick();
+  await new Promise((res) => setTimeout(res, 20));
+  eq("refused once: tried again by itself, now recording", [r.log.filter((l) => l.startsWith("record(")).length, c.state], [2, "recording"]);
+  eq("no error shown for a start that recovered", r.errors, []);
+  c.stop(); await c.settled();
+  eq("the take is saved", r.segments.length, 1);
+  eq("the first refusal is logged with its native reason", failures, ["CameraRecordingFailedException:false"]);
+}
+{
+  const r = rig();
+  const failures = [];
+  r.deps.record = (max) => { r.log.push(`record(${max})`); return Promise.reject(new Error("still busy")); };
+  r.deps.onRecordFailure = (e, info) => failures.push(info.retried);
+  const c = new RecordingController(r.deps);
+  c.toggle();
+  await c.settled();
+  eq("refused twice: one message, back to idle, nothing saved", [r.errors, c.state, r.segments.length], [["Couldn't start recording. Tap record to try again."], "idle", 0]);
+  eq("both refusals are logged", failures, [false, true]);
+  eq("the message no longer blames a phone call", /call/i.test(r.errors[0]), false);
+}
+
 // ── a video reaction: the take stops at 10 s ──
 {
   const r = rig();
@@ -257,7 +287,7 @@ function rig(opts = {}) {
   const hook = read("../hooks/useCameraRecorder.ts");
   const layout = read("../app/_layout.tsx");
   ok("no restart loop in the hook: no while loop around recordAsync, the controller does the work", !/while \(keepRecording\)|keepRecording/.test(hook) && /new RecordingController\(/.test(hook));
-  ok("the controller records again only for a flip made while recording (never after a stop)", !/while \(true\)/.test(read("../lib/recordingController.ts")) && (read("../lib/recordingController.ts").match(/this\.deps\.record\(/g) ?? []).length === 2 && /if \(continuation\)/.test(read("../lib/recordingController.ts")));
+  ok("the controller records again only for a flip made while recording (never after a stop)", !/while \(true\)/.test(read("../lib/recordingController.ts")) && (read("../lib/recordingController.ts").match(/this\.deps\.record\(/g) ?? []).length === 3 && /if \(continuation\)/.test(read("../lib/recordingController.ts")));
   ok("the camera view is created once, with the facing prop, and is not keyed", (cam.match(/<CameraView/g) ?? []).length === 1 && /facing=\{facing\}/.test(cam) && !/<CameraView[^>]*key=/.test(cam));
   ok("no white overlays or flashes: no #fff full-screen fills, no front flash", !/backgroundColor: "#fff"[\s\S]{0,40}opacity/.test(cam) && !/frontFlash|flipFlash/.test(cam) && /fullscreen: \{ flex: 1, backgroundColor: "#000" \}/.test(cam));
   ok("the camera screen's own background is black (the light app background never shows through)", /contentStyle: \{ backgroundColor: "#000" \}/.test(layout));

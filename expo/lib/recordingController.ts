@@ -36,6 +36,8 @@ export type RecordingDeps = {
   discardFile?(uri: string): void;
   onState(state: RecState): void;
   onError(message: string | null): void;
+  /** The native reason a recording failed (logged; never shown). */
+  onRecordFailure?(e: unknown, info: { retried: boolean }): void;
   /** True while a flip is switching cameras (for the blur over the preview). */
   onSwitching?(switching: boolean): void;
   /** A take (tap to start -> tap to stop, flips included) began. */
@@ -54,7 +56,9 @@ export const fullText = (maxMs: number): string => FULL_TEXT.replace("60 seconds
 export const NOT_READY_TEXT = "Camera not ready. Please try again.";
 export const NOT_SAVED_TEXT = "Recording could not be saved. Please try again.";
 /** iOS refuses to record while the microphone is taken (a phone or FaceTime call, another app recording). */
-export const RECORDING_FAILED_TEXT = "Couldn't record. If you're on a call, hang up and try again.";
+export const RECORDING_FAILED_TEXT = "Couldn't start recording. Tap record to try again.";
+/** A failed first start is retried once after this pause (the record dep re-applies the recording audio session). */
+export const START_RETRY_MS = 300;
 
 /** What the person sees when the camera refuses to record: never a raw native exception. */
 export function recordingErrorText(e: unknown): string {
@@ -243,11 +247,23 @@ export class RecordingController {
         }
       } else {
         this.deps.onRunStart?.(startedAt);
-        result = await this.deps.record(maxSec);
+        try {
+          result = await this.deps.record(maxSec);
+        } catch (first) {
+          // Usually the audio session was taken back by a video player a moment earlier: try once more.
+          this.deps.onRecordFailure?.(first, { retried: false });
+          if (this.stopRequested || this.flipRequested) throw first;
+          await this.deps.delay(START_RETRY_MS);
+          if (this.stopRequested || this.flipRequested) throw first;
+          startedAt = this.deps.now();
+          this.deps.onRunStart?.(startedAt);
+          result = await this.deps.record(maxSec);
+        }
       }
     } catch (e) {
       this.recording = false;
       this.token++;
+      this.deps.onRecordFailure?.(e, { retried: true });
       if (!this.stopRequested && !this.flipRequested) {
         this.deps.onError(recordingErrorText(e));
         this.stopRequested = true;

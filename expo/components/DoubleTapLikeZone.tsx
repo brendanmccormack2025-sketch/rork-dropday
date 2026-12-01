@@ -1,15 +1,12 @@
-import React, { useCallback, useRef, useState, useEffect } from "react";
-import {
-  Animated,
-  Pressable,
-  StyleSheet,
-  type GestureResponderEvent,
-  type ViewStyle,
-} from "react-native";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Animated, Easing, Platform, StyleSheet, View, type ViewStyle } from "react-native";
+import { Gesture, GestureDetector } from "react-native-gesture-handler";
+import * as Haptics from "expo-haptics";
 import { Heart } from "lucide-react-native";
 import { theme } from "@/constants/theme";
 
-const DOUBLE_TAP_DELAY_MS = 300;
+/** Longest gap between the two taps of a double tap (also how long a single tap waits before it pauses). */
+export const DOUBLE_TAP_MAX_DELAY_MS = 250;
 
 // ── Floating Heart ──────────────────────────────────────────────────────────
 
@@ -26,36 +23,16 @@ function FloatingHeart({
   const opacity = useRef(new Animated.Value(1)).current;
   const translateY = useRef(new Animated.Value(0)).current;
 
+  // Crisp and short: pop in 140 ms, settle, hold, then float up and fade (about 0.8 s in all, all on the native thread).
   useEffect(() => {
     Animated.sequence([
-      Animated.spring(scale, {
-        toValue: 1.4,
-        friction: 4,
-        tension: 180,
-        useNativeDriver: true,
-      }),
-      Animated.spring(scale, {
-        toValue: 1.0,
-        friction: 3,
-        tension: 140,
-        useNativeDriver: true,
-      }),
+      Animated.timing(scale, { toValue: 1.18, duration: 140, easing: Easing.out(Easing.back(2)), useNativeDriver: true }),
+      Animated.timing(scale, { toValue: 1, duration: 90, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+      Animated.delay(220),
       Animated.parallel([
-        Animated.timing(opacity, {
-          toValue: 0,
-          duration: 600,
-          useNativeDriver: true,
-        }),
-        Animated.timing(translateY, {
-          toValue: -60,
-          duration: 600,
-          useNativeDriver: true,
-        }),
-        Animated.timing(scale, {
-          toValue: 0.7,
-          duration: 600,
-          useNativeDriver: true,
-        }),
+        Animated.timing(opacity, { toValue: 0, duration: 340, easing: Easing.in(Easing.quad), useNativeDriver: true }),
+        Animated.timing(translateY, { toValue: -70, duration: 340, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+        Animated.timing(scale, { toValue: 0.8, duration: 340, useNativeDriver: true }),
       ]),
     ]).start(() => onDone());
   }, []);
@@ -103,11 +80,9 @@ interface DoubleTapLikeZoneProps {
 /**
  * Transparent tap zone that sits on top of video content.
  *
- * - Double-tap triggers like + a floating heart animation at the tap point.
- * - Single-tap fires after a 300 ms delay (the double-tap window).
- * - Does NOT block touches on siblings rendered later (action buttons, etc.)
- *   because it uses an onPress callback; React Native's responder system
- *   gives priority to Pressables that are higher in the visual tree.
+ * - Double-tap likes (with a light haptic) + a floating heart at the tap point.
+ * - Single-tap (pause) fires once a double tap is no longer possible (DOUBLE_TAP_MAX_DELAY_MS).
+ * - Taps that move (a scroll) are neither: the feed scroll always wins.
  */
 export default function DoubleTapLikeZone({
   onLike,
@@ -115,72 +90,56 @@ export default function DoubleTapLikeZone({
   children,
   style,
 }: DoubleTapLikeZoneProps) {
-  const lastTapRef = useRef<number>(0);
-  const singleTapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const heartIdRef = useRef<number>(0);
   const [hearts, setHearts] = useState<HeartInstance[]>([]);
-
-  // On unmount, clear any pending single-tap timer.
-  useEffect(() => {
-    return () => {
-      if (singleTapTimerRef.current) {
-        clearTimeout(singleTapTimerRef.current);
-      }
-    };
-  }, []);
+  // Latest callbacks, so the gestures are built once and never go stale.
+  const onLikeRef = useRef(onLike);
+  const onSingleTapRef = useRef(onSingleTap);
+  onLikeRef.current = onLike;
+  onSingleTapRef.current = onSingleTap;
 
   const removeHeart = useCallback((id: number) => {
     setHearts((prev) => prev.filter((h) => h.id !== id));
   }, []);
 
-  const handlePress = useCallback(
-    (e: GestureResponderEvent) => {
-      const now = Date.now();
-      const elapsed = now - lastTapRef.current;
+  const like = useCallback((x: number, y: number) => {
+    if (Platform.OS !== "web") Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    const id = heartIdRef.current++;
+    // At most 3 hearts on screen: fast repeated double taps never pile up.
+    setHearts((prev) => [...prev.slice(-2), { id, x, y }]);
+    onLikeRef.current();
+  }, []);
 
-      if (elapsed < DOUBLE_TAP_DELAY_MS && lastTapRef.current !== 0) {
-        // ── Double tap detected ──────────────────────────────────────
-        if (singleTapTimerRef.current) {
-          clearTimeout(singleTapTimerRef.current);
-          singleTapTimerRef.current = null;
-        }
-
-        const id = heartIdRef.current++;
-        setHearts((prev) => [
-          ...prev,
-          {
-            id,
-            x: e.nativeEvent.locationX,
-            y: e.nativeEvent.locationY,
-          },
-        ]);
-
-        onLike();
-        lastTapRef.current = 0; // reset so triple-tap doesn't fire again
-      } else {
-        // ── First tap — arm the single-tap timer ─────────────────────
-        lastTapRef.current = now;
-        singleTapTimerRef.current = setTimeout(() => {
-          onSingleTap?.();
-          singleTapTimerRef.current = null;
-        }, DOUBLE_TAP_DELAY_MS);
-      }
-    },
-    [onLike, onSingleTap],
-  );
+  // Native tap recognition (react-native-gesture-handler): the double tap is recognised on the second touch-down's
+  // release by iOS itself, never confused with a scroll, and the single tap (pause) only fires once a double tap
+  // has become impossible.
+  const gesture = useMemo(() => {
+    const doubleTap = Gesture.Tap()
+      .numberOfTaps(2)
+      .maxDelay(DOUBLE_TAP_MAX_DELAY_MS)
+      .maxDistance(24)
+      .runOnJS(true)
+      .onEnd((e, success) => {
+        if (success) like(e.x, e.y);
+      });
+    const singleTap = Gesture.Tap()
+      .maxDistance(12)
+      .runOnJS(true)
+      .onEnd((_e, success) => {
+        if (success) onSingleTapRef.current?.();
+      });
+    return Gesture.Exclusive(doubleTap, singleTap);
+  }, [like]);
 
   return (
-    <Pressable onPress={handlePress} style={[styles.zone, style]}>
-      {children}
-      {hearts.map((h) => (
-        <FloatingHeart
-          key={h.id}
-          x={h.x}
-          y={h.y}
-          onDone={() => removeHeart(h.id)}
-        />
-      ))}
-    </Pressable>
+    <GestureDetector gesture={gesture}>
+      <View style={[styles.zone, style]} collapsable={false}>
+        {children}
+        {hearts.map((h) => (
+          <FloatingHeart key={h.id} x={h.x} y={h.y} onDone={() => removeHeart(h.id)} />
+        ))}
+      </View>
+    </GestureDetector>
   );
 }
 

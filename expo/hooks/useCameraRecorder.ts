@@ -5,7 +5,8 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Haptics from "expo-haptics";
 
 import { deleteAsync } from "@/lib/fileSystemCompat";
-import { recordMetric } from "@/lib/clientErrors";
+import { recordClientError, recordMetric } from "@/lib/clientErrors";
+import { ensureRecordingAudio } from "@/lib/audioSession";
 import { FACING_READ_TIMEOUT_MS, withTimeout } from "@/lib/cameraStart";
 import { MAX_CAMERA_MS, deleteLastRun, type CameraSegment } from "@/lib/cameraSegments";
 import { flashMode } from "@/lib/cameraFlash";
@@ -122,6 +123,7 @@ export function useCameraRecorder(options: { maxMs?: number } = {}) {
         record: async (maxDuration) => {
           const cam = cameraRef.current;
           if (!cam) return null;
+          await ensureRecordingAudio();
           return cam.recordAsync({ maxDuration });
         },
         stopNative: () => {
@@ -173,6 +175,9 @@ export function useCameraRecorder(options: { maxMs?: number } = {}) {
           }
         },
         onError: setError,
+        onRecordFailure: (e, info) => {
+          void recordClientError(e, { kind: "recordFailed", retried: info.retried, facing: facingRef.current });
+        },
         onSwitching: setSwitching,
         onTakeStart: (id, startedAt) => {
           takeRef.current = { id, startedAt };

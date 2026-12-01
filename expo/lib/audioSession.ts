@@ -13,6 +13,21 @@ export function enterRecordingMode(): void {
   setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true }).catch(() => {});
 }
 
+/**
+ * Right before each recording: put the session back in record + play and WAIT for it. expo-video sets the session to
+ * playback-only every time any video starts, stops or is muted (VideoManager.setAppropriateAudioSessionOrWarn), and
+ * after a post the feed and editor videos stopping can land after the camera's own enterRecordingMode — then iOS
+ * refuses to record ("Couldn't record").
+ */
+export async function ensureRecordingAudio(): Promise<void> {
+  recordingMode = true;
+  try {
+    await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
+  } catch {
+    // the recording's own retry reports a failure
+  }
+}
+
 /** Back to playback (the camera closing, or a playback screen while the camera's mode is still set). */
 export function restorePlaybackMode(): void {
   if (!recordingMode) return;
