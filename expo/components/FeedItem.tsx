@@ -1749,7 +1749,7 @@ export const FeedItem = memo(function FeedItem({
             style={StyleSheet.absoluteFill}
           />
           <View style={styles.optInner}>
-            <UiText style={styles.optTitle}>Posting your post</UiText>
+            <UiText style={styles.optTitle}>Uploading your video…</UiText>
             <View style={styles.optProgressTrack}>
               {uploadStatus.indeterminate ? (
                 <IndeterminateBar />

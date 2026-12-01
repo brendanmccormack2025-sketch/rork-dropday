@@ -39,6 +39,7 @@ import { VideoView, useVideoPlayer, createVideoPlayer, type VideoPlayer } from "
 import { useVideoStatusFeed, type VideoPlaybackStatus } from "@/hooks/useVideoStatusFeed";
 import { documentDirectory, getInfoAsync, makeDirectoryAsync, copyAsync, deleteAsync, readDirectoryAsync } from "@/lib/fileSystemCompat";
 import { draftLeftovers, stagedCopiesToDelete } from "@/lib/storageCleanupCore";
+import { leaveAfterPost, type NavLike } from "@/lib/afterPostNav";
 import { waitForFileReady } from "@/lib/waitForFileReady";
 import * as Haptics from "expo-haptics";
 import {
@@ -4403,16 +4404,9 @@ export default function EditScreen() {
       //    NEVER prevent the post from being saved.
       const reactionTreeId = rootDropId || reactingTo;
       try {
-        try {
-          router.dismissAll();
-        } catch {
-          if (navigation.canGoBack()) router.back();
-        }
-        if (reactionTreeId) {
-          router.replace(`/post/${reactionTreeId}/reaction-tree` as never);
-        } else {
-          router.replace("/(tabs)");
-        }
+        // Close the camera/editor first, then go on once they are gone (lib/afterPostNav.ts): doing both at once froze
+        // the next camera.
+        leaveAfterPost(router as unknown as NavLike, reactionTreeId ? `/post/${reactionTreeId}/reaction-tree` : "/(tabs)");
       } catch (navErr) {
         // Navigation failed but the post IS already saving — log it, don't throw.
         console.warn("[edit] executePost: navigation after post failed (post is still uploading)", (navErr as Error)?.message);
