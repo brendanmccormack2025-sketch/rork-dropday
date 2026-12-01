@@ -22,6 +22,7 @@ import { usePosts } from "@/providers/PostsProvider";
 import { MAX_VIDEO_SECONDS } from "@/hooks/useCameraRecorder";
 import { launchLibraryWithRetry } from "@/lib/pickerRetry";
 import { wantsEditChoice } from "@/lib/editChoice";
+import { createAfterSheetClose } from "@/lib/afterSheetClose";
 import { PICKER_ERROR_MESSAGES, classifyPickerError } from "@/lib/pickerErrors";
 
 /** Mirrors the Clip shape the camera flow hands to /edit — same pipeline. */
@@ -48,10 +49,13 @@ export default function PostChoiceSheet({ visible, onClose }: PostChoiceSheetPro
   const [isPicking, setIsPicking] = useState<boolean>(false);
   const [isRetrying, setIsRetrying] = useState<number>(0);
 
+  // The camera and the editor open only after this sheet has finished closing (lib/afterSheetClose.ts): opening them
+  // while it is still sliding away is what froze the screen.
+  const afterCloseRef = useRef(createAfterSheetClose());
+
   const openCamera = useCallback(() => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-    onClose();
-    router.push("/camera");
+    afterCloseRef.current.queue(() => router.push("/camera"), onClose);
   }, [onClose, router]);
 
   // The error alert's "Try again" reopens the picker.
@@ -136,12 +140,15 @@ export default function PostChoiceSheet({ visible, onClose }: PostChoiceSheetPro
           : {}),
       };
 
-      onClose();
       // A video: how to edit it is chosen first (nothing is edited before that). A photo goes straight to the editor.
-      router.push({
-        pathname: wantsEditChoice({ clips: [clip] }) ? "/edit-choice" : "/edit",
-        params: { clips: JSON.stringify([clip]) },
-      });
+      afterCloseRef.current.queue(
+        () =>
+          router.push({
+            pathname: wantsEditChoice({ clips: [clip] }) ? "/edit-choice" : "/edit",
+            params: { clips: JSON.stringify([clip]) },
+          }),
+        onClose,
+      );
     } catch (e) {
       if (__DEV__) console.log("[PostChoiceSheet] picker error:", e);
       const kind = classifyPickerError(e);
@@ -192,6 +199,7 @@ export default function PostChoiceSheet({ visible, onClose }: PostChoiceSheetPro
       animationType="slide"
       statusBarTranslucent
       onRequestClose={onClose}
+      onDismiss={() => afterCloseRef.current.onDismiss()}
     >
       <View style={styles.backdrop}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
