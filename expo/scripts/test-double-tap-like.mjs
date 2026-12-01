@@ -11,7 +11,7 @@ ok("double tap and single tap are native gestures, the double tap first (Exclusi
 ok("no JS timer guessing taps any more (no Pressable, no setTimeout window)", !/<Pressable/.test(z) && !/setTimeout\(/.test(z));
 ok("a tap that moves is a scroll, not a like or a pause", /maxDistance\(24\)/.test(z) && /maxDistance\(12\)/.test(z));
 ok("double tap window is short (250 ms)", /DOUBLE_TAP_MAX_DELAY_MS = 250/.test(z));
-ok("a light haptic on each like", /ImpactFeedbackStyle\.Light/.test(z));
+ok("a firm haptic on each like (double tap and the heart button)", /ImpactFeedbackStyle\.Medium/.test(z) && /if \(next && Platform\.OS !== "web"\) Haptics\.impactAsync\(Haptics\.ImpactFeedbackStyle\.Medium\)/.test(feed));
 ok("hearts never pile up (at most 3)", /prev\.slice\(-2\)/.test(z));
 ok("the heart animates on the native thread, timing not springs, under 1 s", !/Animated\.spring/.test(z) && (z.match(/useNativeDriver: true/g) || []).length >= 5);
 ok("callbacks are read fresh (no stale like after a re-render)", /onLikeRef\.current = onLike/.test(z));

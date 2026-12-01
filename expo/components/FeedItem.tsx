@@ -1858,6 +1858,8 @@ export const FeedItem = memo(function FeedItem({
           label={String(post.like_count ?? 0)}
           onPress={() => {
             const next = !likedOptimistic;
+            // A like is felt: a firm tap on the phone (an unlike stays quiet).
+            if (next && Platform.OS !== "web") Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
             setLikedOptimistic(next);
             toggleLike.mutate({ postId: post.id, liked: next });
           }}

@@ -103,7 +103,7 @@ export default function DoubleTapLikeZone({
   }, []);
 
   const like = useCallback((x: number, y: number) => {
-    if (Platform.OS !== "web") Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    if (Platform.OS !== "web") Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
     const id = heartIdRef.current++;
     // At most 3 hearts on screen: fast repeated double taps never pile up.
     setHearts((prev) => [...prev.slice(-2), { id, x, y }]);
