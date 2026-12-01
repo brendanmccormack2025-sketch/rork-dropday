@@ -15,13 +15,13 @@ import { wantsEditChoice } from "@/lib/editChoice";
 import { measureClips, warmFileLengths } from "@/lib/clipMeasure";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
-import { useRouter, useLocalSearchParams, useNavigation } from "expo-router";
+import { useFocusEffect, useRouter, useLocalSearchParams, useNavigation } from "expo-router";
 import { CameraView } from "expo-camera";
 import { BlurView } from "expo-blur";
 import { Gesture, GestureDetector, GestureHandlerRootView } from "react-native-gesture-handler";
 import { runOnJS } from "react-native-reanimated";
 import * as Haptics from "expo-haptics";
-import { enterRecordingMode, restorePlaybackMode } from "@/lib/audioSession";
+import { ensureRecordingAudio, enterRecordingMode, restorePlaybackMode } from "@/lib/audioSession";
 import { Camera as CameraIcon, Check, Delete, RefreshCw, X, Zap, ZapOff } from "lucide-react-native";
 
 import PrimaryButton from "@/components/PrimaryButton";
@@ -242,6 +242,16 @@ function CameraScreen({ onFailure }: { onFailure: (reason: string) => void }) {
     enterRecordingMode();
     return () => restorePlaybackMode();
   }, []);
+  // ...and again whenever the camera is ready or comes back into view (back from the editor, whose video playback
+  // switched the session to playback-only): a session without recording freezes the preview.
+  useEffect(() => {
+    if (isCameraReady) void ensureRecordingAudio();
+  }, [isCameraReady]);
+  useFocusEffect(
+    useCallback(() => {
+      void ensureRecordingAudio();
+    }, []),
+  );
 
   useEffect(() => {
     return () => {
