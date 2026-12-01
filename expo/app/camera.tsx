@@ -15,7 +15,7 @@ import { wantsEditChoice } from "@/lib/editChoice";
 import { measureClips, warmFileLengths } from "@/lib/clipMeasure";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
-import { useFocusEffect, useRouter, useLocalSearchParams, useNavigation } from "expo-router";
+import { useFocusEffect, useIsFocused, useRouter, useLocalSearchParams, useNavigation } from "expo-router";
 import { CameraView } from "expo-camera";
 import { BlurView } from "expo-blur";
 import { Gesture, GestureDetector, GestureHandlerRootView } from "react-native-gesture-handler";
@@ -247,9 +247,14 @@ function CameraScreen({ onFailure }: { onFailure: (reason: string) => void }) {
   useEffect(() => {
     if (isCameraReady) void ensureRecordingAudio();
   }, [isCameraReady]);
+  // While the editor (or anything else) is on top, the camera is PAUSED (active={isFocused}: no capture session, no
+  // microphone) and the phone is back in playback mode, so the editor's video owns the audio. Before, the camera kept
+  // running underneath with its microphone and fought the editor's players for the audio session: playback froze.
+  const isFocused = useIsFocused();
   useFocusEffect(
     useCallback(() => {
       void ensureRecordingAudio();
+      return () => restorePlaybackMode();
     }, []),
   );
 
@@ -464,6 +469,7 @@ function CameraScreen({ onFailure }: { onFailure: (reason: string) => void }) {
           facing={facing}
           mode="video"
           mute={false}
+          active={isFocused}
           enableTorch={flash === "torch"}
           zoom={zoom}
           mirror={facing === "front"}
