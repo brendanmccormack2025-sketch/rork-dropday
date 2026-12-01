@@ -1630,7 +1630,7 @@ export const FeedItem = memo(function FeedItem({
             </Animated.View>
           )}
 
-          {/* Double-tap to like zone */}
+          {/* Double-tap to like (no tap-to-pause: one gesture, nothing to confuse it with) */}
           <DoubleTapLikeZone
             onLike={() => {
               if (!likedOptimistic) {
@@ -1638,7 +1638,6 @@ export const FeedItem = memo(function FeedItem({
                 toggleLike.mutate({ postId: post.id, liked: true });
               }
             }}
-            onSingleTap={() => setIsPaused((v) => !v)}
             style={{
               bottom: bottomInset + BOTTOM_OVERLAY_HEIGHT,
             }}

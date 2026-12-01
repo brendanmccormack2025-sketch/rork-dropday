@@ -4646,10 +4646,6 @@ export default function EditScreen() {
   };
   // "Next" / "Done": nothing stays selected going forward, and the clip selection of the timeline ends.
   // On the Cuts screen undo / redo are about the cuts first (the automatic edit's history), then the timeline.
-  const cutsCanUndo = canUndoDecisions(historyRef.current) || canUndo;
-  const cutsCanRedo = canRedoDecisions(historyRef.current) || canRedo;
-  const handleUndoCuts = () => (canUndoDecisions(historyRef.current) ? handleUndoDecisions() : handleUndo());
-  const handleRedoCuts = () => (canRedoDecisions(historyRef.current) ? handleRedoDecisions() : handleRedo());
   const goNext = () => {
     setIsPlaying(false);
     setCaptionSelected(false);
@@ -4732,14 +4728,8 @@ export default function EditScreen() {
             <ArrowLeft size={20} color={theme.text} strokeWidth={2.5} />
           </TouchableOpacity>
           <UiText style={styles.topTitle}>Cuts</UiText>
-          <View style={styles.topBtnRow}>
-            <TouchableOpacity onPress={handleUndoCuts} disabled={!cutsCanUndo} style={[styles.topBtn, !cutsCanUndo && styles.topBtnOff]} accessibilityLabel="Undo">
-              <Undo2 size={16} color={theme.text} strokeWidth={2} />
-            </TouchableOpacity>
-            <TouchableOpacity onPress={handleRedoCuts} disabled={!cutsCanRedo} style={[styles.topBtn, !cutsCanRedo && styles.topBtnOff]} accessibilityLabel="Redo">
-              <Redo2 size={16} color={theme.text} strokeWidth={2} />
-            </TouchableOpacity>
-          </View>
+          {/* same width as the back button, so the title sits exactly in the middle */}
+          <View style={styles.topSpacer} />
         </View>
         )}
         {step === "post" && (
@@ -4748,7 +4738,7 @@ export default function EditScreen() {
             <ArrowLeft size={20} color={theme.text} strokeWidth={2.5} />
           </TouchableOpacity>
           <UiText style={styles.topTitle}>{reactingTo ? "Post reaction" : "Post"}</UiText>
-          <View style={styles.topBtnRow} />
+          <View style={styles.topSpacer} />
         </View>
         )}
 
@@ -5642,6 +5632,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     gap: 8,
   },
+  topSpacer: { width: 38, height: 38 },
   previewBtn: { width: "auto", paddingHorizontal: 12 },
   previewBtnText: { color: theme.text, fontSize: 13, fontWeight: "700" as const },
   topBtnOff: {

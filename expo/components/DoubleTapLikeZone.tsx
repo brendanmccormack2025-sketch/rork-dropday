@@ -6,7 +6,7 @@ import { Heart } from "lucide-react-native";
 import { theme } from "@/constants/theme";
 
 /** Longest gap between the two taps of a double tap (also how long a single tap waits before it pauses). */
-export const DOUBLE_TAP_MAX_DELAY_MS = 250;
+export const DOUBLE_TAP_MAX_DELAY_MS = 320;
 
 // ── Floating Heart ──────────────────────────────────────────────────────────
 
@@ -97,6 +97,7 @@ export default function DoubleTapLikeZone({
   const onSingleTapRef = useRef(onSingleTap);
   onLikeRef.current = onLike;
   onSingleTapRef.current = onSingleTap;
+  const hasSingleTap = !!onSingleTap;
 
   const removeHeart = useCallback((id: number) => {
     setHearts((prev) => prev.filter((h) => h.id !== id));
@@ -114,14 +115,17 @@ export default function DoubleTapLikeZone({
   // release by iOS itself, never confused with a scroll, and the single tap (pause) only fires once a double tap
   // has become impossible.
   const gesture = useMemo(() => {
+    // Forgiving: a relaxed thumb's two taps land up to 40 pt apart and up to a third of a second apart.
     const doubleTap = Gesture.Tap()
       .numberOfTaps(2)
       .maxDelay(DOUBLE_TAP_MAX_DELAY_MS)
-      .maxDistance(24)
+      .maxDistance(40)
       .runOnJS(true)
       .onEnd((e, success) => {
         if (success) like(e.x, e.y);
       });
+    // No single-tap action: the double tap fires the moment the second tap lands, nothing waits to tell them apart.
+    if (!hasSingleTap) return doubleTap;
     const singleTap = Gesture.Tap()
       .maxDistance(12)
       .runOnJS(true)
@@ -129,7 +133,7 @@ export default function DoubleTapLikeZone({
         if (success) onSingleTapRef.current?.();
       });
     return Gesture.Exclusive(doubleTap, singleTap);
-  }, [like]);
+  }, [like, hasSingleTap]);
 
   return (
     <GestureDetector gesture={gesture}>
