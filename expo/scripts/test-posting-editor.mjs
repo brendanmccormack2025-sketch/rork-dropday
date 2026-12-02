@@ -69,7 +69,7 @@ const read = (p) => readFileSync(new URL(p, import.meta.url), "utf8");
   const real = (id) => ({ id });
   const feed = [up("opt_1"), real("a"), real("b")];
   ok("posting is detected", isPosting(feed) && !isPosting([real("a")]));
-  eq("while posting nothing plays (no video, no audio)", [0, 1, 2].map((i) => playingIndex(feed, i, true)), [-1, -1, -1]);
+  eq("while posting, one's own uploading post stays still and every other post plays", [0, 1, 2].map((i) => playingIndex(feed, i, true)), [-1, 1, 2]);
   eq("when not posting the visible item plays", playingIndex([real("a"), real("b")], 1, true), 1);
   eq("a blurred screen plays nothing", playingIndex([real("a")], 0, false), -1);
   eq("a failed upload does not freeze the feed", playingIndex([{ id: "f", _optimistic: { tempId: "f", status: "failed" } }, real("a")], 1, true), 1);

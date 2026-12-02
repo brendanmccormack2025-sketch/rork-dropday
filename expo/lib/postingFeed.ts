@@ -15,11 +15,13 @@ export function isPosting(posts: ReadonlyArray<FeedPostLike>): boolean {
 }
 
 /**
- * Which feed item plays. While posting nothing plays or makes sound (-1): the creator's own post
- * shows its first frame behind the progress UI. Otherwise the visible item plays, when the screen is focused.
+ * Which feed item plays: the visible one, when the screen is focused. The creator's own post while it uploads stays
+ * on its first frame behind the progress UI; every other post plays as usual, so scrolling while posting works.
+ * (It used to stop the whole feed until the upload finished.)
  */
 export function playingIndex(posts: ReadonlyArray<FeedPostLike>, visibleIndex: number, focused: boolean): number {
-  if (!focused || isPosting(posts)) return -1;
+  if (!focused) return -1;
+  if (posts[visibleIndex]?._optimistic?.status === "uploading") return -1;
   return visibleIndex;
 }
 
