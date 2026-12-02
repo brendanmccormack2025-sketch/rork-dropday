@@ -120,10 +120,11 @@ export function attachStatusFeed(player: FeedPlayer, getHandlers: () => StatusFe
       } catch {
         return;
       }
+      // Only the load report: no extra status update. The feed's stall detector treats status updates as playback
+      // evidence, and an extra one here could make it reload a healthy video back to 0:00.
       if (status === "readyToPlay" && !loadReported) {
         state.isLoaded = true;
         reportLoad();
-        emit();
       }
     }),
     player.addListener("playingChange", ({ isPlaying }) => {

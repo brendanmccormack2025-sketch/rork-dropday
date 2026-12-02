@@ -33,6 +33,14 @@ const fakePlayer = () => {
   eq("loaded metadata but not ready yet: no report yet", loads.length, 4);
   p.status = "readyToPlay"; p.fire("statusChange", { status: "readyToPlay" });
   eq("...then reported when ready", loads, [5265, 12467, 12467, 3000, 2000]);
+  // a source that loads with no status change reports the load but sends NO status update (the feed's stall detector)
+  const statuses = []; const p2 = fakePlayer(); const loads2 = [];
+  const off2 = attachStatusFeed(p2, () => ({ onLoad: (i) => loads2.push(i.durationMillis), onStatus: (st) => statuses.push(st) }));
+  p2.duration = 4; p2.status = "readyToPlay"; p2.fire("statusChange", { status: "readyToPlay" });
+  const before = statuses.length;
+  p2.fire("sourceChange"); p2.duration = 6; p2.fire("sourceLoad");
+  eq("sourceLoad: load reported, no extra status update", [loads2, statuses.length - before], [[4000, 6000], 0]);
+  off2();
   off();
   eq("unsubscribes everything", ["statusChange", "sourceChange", "sourceLoad", "playingChange", "timeUpdate", "playToEnd"].map((e) => p.count(e)), [0, 0, 0, 0, 0, 0]);
 }
