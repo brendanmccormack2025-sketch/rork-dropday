@@ -289,6 +289,8 @@ export default function TimelineEditor({
 }: TimelineEditorProps) {
   // ── Pinch to zoom (CapCut style): two fingers spread = longer clips, easier to hit a short one ──
   const [zoom, setZoom] = useState(1);
+  // while two fingers pinch, the strip does not scroll (the scroll view would take the gesture)
+  const [pinching, setPinching] = useState(false);
   pxPerSec = PX_PER_SEC * zoom;
   const pinchStartZoom = useRef(1);
   const lastPinchAtRef = useRef(0);
@@ -296,7 +298,11 @@ export default function TimelineEditor({
     () =>
       Gesture.Pinch()
         .runOnJS(true)
+        .onTouchesDown((e) => {
+          if (e.numberOfTouches >= 2) setPinching(true);
+        })
         .onStart(() => {
+          setPinching(true);
           pinchStartZoom.current = zoomRef.current;
           lastPinchAtRef.current = Date.now();
         })
@@ -308,8 +314,9 @@ export default function TimelineEditor({
             setZoom(z);
           }
         })
-        .onEnd(() => {
+        .onFinalize(() => {
           lastPinchAtRef.current = Date.now();
+          setPinching(false);
         }),
     [],
   );
@@ -526,7 +533,7 @@ export default function TimelineEditor({
   const playheadPan = useMemo(
     () =>
       PanResponder.create({
-        onStartShouldSetPanResponder: () => !isTrimming && !dragActiveRef.current,
+        onStartShouldSetPanResponder: (e) => e.nativeEvent.touches.length < 2 && !isTrimming && !dragActiveRef.current,
         onMoveShouldSetPanResponder: (_, gs) =>
           !isTrimming && !dragActiveRef.current && Math.abs(gs.dx) > 2,
         onPanResponderGrant: (evt) => {
@@ -1002,7 +1009,10 @@ export default function TimelineEditor({
   }, [dragState, layouts]);
 
   return (
-    <View style={styles.container}>
+    // The pinch covers the WHOLE timeline, the cut handles and red edges on top of it included: they sat outside the
+    // pinch area before and took every two-finger touch (no zoom at all on an AI edit).
+    <GestureDetector gesture={pinch}>
+    <View style={styles.container} collapsable={false}>
       {/* ── Drag overlay (captures touch after long-press) ── */}
       {dragState && (
         <View
@@ -1052,7 +1062,6 @@ export default function TimelineEditor({
       )}
 
       {/* ── ScrollView with clip bars ── */}
-      <GestureDetector gesture={pinch}>
       <View style={styles.scrollWrap} collapsable={false}>
         <ScrollView
           ref={scrollRef}
@@ -1065,7 +1074,7 @@ export default function TimelineEditor({
           onLayout={(e) => {
             containerW.current = e.nativeEvent.layout.width;
           }}
-          scrollEnabled={!isDraggingPlayhead && !isTrimming && !dragState}
+          scrollEnabled={!isDraggingPlayhead && !isTrimming && !dragState && !pinching}
         >
           <View
             style={[styles.content, { width: contentW, height: TIMELINE_H }]}
@@ -1156,7 +1165,6 @@ export default function TimelineEditor({
           </View>
         </ScrollView>
       </View>
-      </GestureDetector>
 
       {/* ── Dimmed trim segments (outside ScrollView, behind handles) ── */}
       {selectedLayout && selectedLayout.clip.type === "video" && !dragState && !seams && (
@@ -1318,6 +1326,7 @@ export default function TimelineEditor({
         );
       })}
     </View>
+    </GestureDetector>
   );
 }
 
