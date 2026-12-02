@@ -173,7 +173,7 @@ const segs = buildSegments(clips);
 {
   const edit = read("../app/edit.tsx");
   const tl = read("../components/PrecisionTimeline.tsx");
-  ok("the preview render starts after ~2 s with no edit, the final (captions) render waits until the Cuts screen is left", /hold: args\.hold \|\| step === "cuts"/.test(edit) && /RENDER_AHEAD_IDLE_MS = 2000/.test(read("../lib/renderAhead.ts")));
+  ok("the preview render starts after ~0.7 s with no edit, the final (captions) render waits until the Cuts screen is left", /hold: args\.hold \|\| step === "cuts"/.test(edit) && /RENDER_AHEAD_IDLE_MS = 700/.test(read("../lib/renderAhead.ts")));
   ok("playback never waits for a render and never shows a loading state for it", /const waitForPreview = false/.test(edit));
   ok("a cut changes the edit list without resetting the player (soft commit): no pause, no re-seek unless its moment was cut out", /softReplaceClips\(nextClips, newPosition\)/.test(edit) && /Math\.abs\(player\.currentTime \* 1000 - wantedMs\) > 40/.test(edit));
   ok("unchanged pieces keep their clip, so selection and keys survive an edit", /reuse\(c\) \?\? \{ \.\.\.base/.test(edit));

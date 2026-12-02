@@ -140,7 +140,7 @@ const kept = (table, ms, slack = 40) => table.some((s) => ms >= s.srcStartMs - s
   const ahead = read("../lib/renderAhead.ts");
   const edit = read("../app/edit.tsx");
   ok("every change of the timeline cancels the render in flight (update -> invalidate -> cancel) before a new wait starts", /this\.invalidate\(\);\s*this\.setState\(\{ kind: "waiting" \}\)/.test(ahead) && /private invalidate[\s\S]{0,80}this\.inflight\.cancel\(\)/.test(ahead));
-  ok("the editor hands every change of the clips to the render-ahead, which starts only after 2 s without an edit", /aheadRef\.current\?\.update\(\{ \.\.\.args, isRoot: args\.isRoot && !noCuts \}\)/.test(edit) && /RENDER_AHEAD_IDLE_MS = 2000/.test(ahead));
+  ok("the editor hands every change of the clips to the render-ahead, which starts only after 0.7 s without an edit", /aheadRef\.current\?\.update\(\{ \.\.\.args, isRoot: args\.isRoot && !noCuts \}\)/.test(edit) && /RENDER_AHEAD_IDLE_MS = 700/.test(ahead));
   ok("the editor never waits for it: no loading state, play starts on the two players", /const waitForPreview = false/.test(edit));
   ok("a render finishing while playing does not switch players mid-playback", /previewSourceFor\(\{ aheadMatches, isPlaying, renderedWasPlaying: renderedWasPlayingRef\.current \}\)/.test(edit) && /if \(!isPlaying\) renderedWasPlayingRef\.current = aheadMatches/.test(edit));
 }

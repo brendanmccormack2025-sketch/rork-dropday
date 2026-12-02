@@ -1,4 +1,6 @@
 import React, { memo, useEffect, useMemo, useRef, useState, useCallback } from "react";
+import { feedStallAction } from "@/lib/feedStall";
+import { recordMetric } from "@/lib/clientErrors";
 import {
   ActivityIndicator,
   AppState,
@@ -572,6 +574,60 @@ export const FeedItem = memo(function FeedItem({
       playerB.pause();
     }
   }, [playerA, playerB, activeSlot, active, playbackReady, isPaused, shouldMountPreload, allSegments.length, pingPongPost, isPlayableVideo, post._optimistic?.status]);
+
+  // Feed watchdog: the post on screen should play but its time has not moved for ~2 s. Logged (feedStall, at most 2 a
+  // post) with what the player says and whether one of the user's own posts is uploading, and, when the player is
+  // ready but simply not playing, started again. Waiting for data (network) is only logged: nothing to restart.
+  const uploadingNow = optimisticPosts.some((p) => p._optimistic?.status === "uploading");
+  const uploadingNowRef = useRef(uploadingNow);
+  uploadingNowRef.current = uploadingNow;
+  const feedStallsRef = useRef(0);
+  useEffect(() => {
+    if (!isPlayableVideo || !active || isPaused || post._optimistic) return;
+    let lastT = -1;
+    let still = 0;
+    const id = setInterval(() => {
+      const p = activeSlotRef.current === 0 ? playerA : playerB;
+      let t = -1;
+      let status = "";
+      let playing = false;
+      let buffered = -1;
+      try {
+        t = p.currentTime;
+        status = String(p.status);
+        playing = p.playing;
+        buffered = p.bufferedPosition;
+      } catch {
+        return;
+      }
+      still = Math.abs(t - lastT) < 0.02 ? still + 1 : 0;
+      lastT = t;
+      if (still < 4) return; // 4 x 500 ms
+      still = 0;
+      const action = feedStallAction(status, playing);
+      if (action === "play") {
+        try {
+          p.play();
+        } catch {
+          // logged below
+        }
+      }
+      if (feedStallsRef.current >= 2) return;
+      feedStallsRef.current += 1;
+      void recordMetric("feedStall", {
+        postId: post.id,
+        status,
+        playing,
+        tMs: Math.round(t * 1000),
+        bufferedMs: Math.round(buffered * 1000),
+        playbackReady: playbackReadyRef.current,
+        uploading: uploadingNowRef.current,
+        action,
+        segments: allSegments.length,
+      });
+    }, 500);
+    return () => clearInterval(id);
+  }, [isPlayableVideo, active, isPaused, post._optimistic, post.id, playerA, playerB, allSegments.length]);
 
   // Single-file posts: once playing, do not make play() wait to rebuffer, so the
   // restart after a loop starts immediately (iOS automaticallyWaitsToMinimizeStalling).
