@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { STUCK_MS, WATCH_EVERY_MS, playbackWatchTicks, shortUri } from "../lib/playbackWatch.ts";
+import { STUCK_MS, WATCH_EVERY_MS, playbackWatchTicks, replayPlaysDirectly, shortUri } from "../lib/playbackWatch.ts";
 const here = dirname(fileURLToPath(import.meta.url));
 const edit = readFileSync(join(here, "../app/edit.tsx"), "utf8");
 const audio = readFileSync(join(here, "../lib/audioSession.ts"), "utf8");
@@ -17,4 +17,7 @@ ok("the result of the try is logged; at most 3 tries per editor", /kind: "playba
 ok("no ready shortcut: playback waits for the player's own load event (the shortcut showed only the first take)", !/readyRescueApplies/.test(edit));
 ok("a stuck report says which file each player holds and which one is expected", /expected: shortUri\(videoSource\?\.uri \?\? null\)/.test(edit) && /aApplied: shortUri\(appliedAUriRef\.current\)/.test(edit) && /merged: shortUri\(mergedRef\.current\?\.uri \?\? null\)/.test(edit));
 ok("short file names", shortUri("file:///var/mobile/abc/29C-637785742BFD.mp4") === "C-637785742BFD.mp4" && shortUri(null) === null);
+ok("replay plays at once for one file (a recording, or the joined takes, with or without cuts)", replayPlaysDirectly(["a.mp4"]) && replayPlaysDirectly(["a.mp4", "a.mp4"]));
+ok("...but not for clips from different files (the seek may switch players)", !replayPlaysDirectly(["a.mp4", "b.mp4"]) && !replayPlaysDirectly([]));
+ok("replay: seek, then play the active player directly", /if \(replayPlaysDirectly\(clipsRef\.current\.map\(\(c\) => c\.uri\)\)\) \{\s*const active = activeSlotRef\.current === 0 \? playerA : playerB;\s*try \{\s*active\.play\(\);/.test(edit));
 console.log(failed ? `\n${failed} failed` : "\nall passed"); process.exit(failed ? 1 : 0);

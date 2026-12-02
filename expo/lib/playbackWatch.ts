@@ -10,3 +10,8 @@ export function shortUri(uri: string | null | undefined): string | null {
   if (!uri) return null;
   return uri.length > 18 ? uri.slice(-18) : uri;
 }
+
+/** Replay can play the loaded player at once when every clip is the same file (a seek never changes the player). */
+export function replayPlaysDirectly(clipUris: string[]): boolean {
+  return clipUris.length > 0 && new Set(clipUris).size === 1;
+}

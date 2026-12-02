@@ -40,7 +40,7 @@ import { useVideoStatusFeed, type VideoPlaybackStatus } from "@/hooks/useVideoSt
 import { documentDirectory, getInfoAsync, makeDirectoryAsync, copyAsync, deleteAsync, readDirectoryAsync } from "@/lib/fileSystemCompat";
 import { draftLeftovers, stagedCopiesToDelete } from "@/lib/storageCleanupCore";
 import { leaveAfterPost, type NavLike } from "@/lib/afterPostNav";
-import { STUCK_MS, WATCH_EVERY_MS, playbackWatchTicks, shortUri } from "@/lib/playbackWatch";
+import { STUCK_MS, WATCH_EVERY_MS, playbackWatchTicks, replayPlaysDirectly, shortUri } from "@/lib/playbackWatch";
 import { ensurePlaybackAudio } from "@/lib/audioSession";
 import { waitForFileReady } from "@/lib/waitForFileReady";
 import * as Haptics from "expo-haptics";
@@ -1845,8 +1845,20 @@ export default function EditScreen() {
     // a selected clip is replayed from its own start, the whole video from 0
     const own = clipModeRef.current ? virtualSegsRef.current.find((sg) => sg.id === selectedClipIdRef.current) : undefined;
     handleSeek(own ? own.outStartMs : 0);
+    // One video file (a single recording or the joined takes): the seek above stayed in the player that is already
+    // loaded, so play it straight away instead of waiting a round trip for the play state (that wait made replay slow).
+    if (replayPlaysDirectly(clipsRef.current.map((c) => c.uri))) {
+      const active = activeSlotRef.current === 0 ? playerA : playerB;
+      try {
+        active.play();
+      } catch {
+        // the play state below still starts it
+      }
+      setIsPlaying(true);
+      return;
+    }
     setTimeout(() => setIsPlaying(true), 60);
-  }, [handleSeek, playerR]);
+  }, [handleSeek, playerR, playerA, playerB]);
 
   const togglePlay = useCallback(() => {
     if (playPressed({ isPlaying: isPlayingRef.current, ended: playEndedRef.current }) === "replay") {
