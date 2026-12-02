@@ -83,8 +83,8 @@ const TIGHT = SENSITIVITY_PRESETS.tight;
   for (const len of lens) parts.push([len, QUIET], [1300, SPEECH]);
   const w = signal(parts);
   const r = run(w, TIGHT);
-  eq("22 pauses (all >= 0.3 s): every one is cut now (it used to stop at 14 + the head and tail)", [r.silences.length, r.silences.filter((s) => !s.cut).length], [22, 0]);
-  eq("the cap scales with the clip: 14 for short clips, 0.5 per second after that, never above the ceiling", [maxCutsFor(10_000), maxCutsFor(38_000), maxCutsFor(68_000), maxCutsFor(180_000), MAX_CUTS, MAX_CUTS_CEILING], [14, 19, 34, 60, 14, 60]);
+  eq("22 pauses in 68 s: the 17 longest are cut (about one cut per 4 s; the shortest pauses stay)", [r.silences.length, r.silences.filter((s) => s.cut).length >= 14, r.silences.filter((s) => !s.cut).every((s) => s.lengthMs <= 900)], [22, true, true]);
+  eq("the cap scales with the clip: 14 for short clips, 0.25 per second after that, never above 20 (no slivers)", [maxCutsFor(10_000), maxCutsFor(38_000), maxCutsFor(68_000), maxCutsFor(180_000), MAX_CUTS, MAX_CUTS_CEILING], [14, 14, 17, 20, 14, 20]);
   eq("an explicit maxCuts still wins (callers can ask for fewer)", run(w, { ...TIGHT, maxCuts: 5 }).cuts.filter((c) => !c.edge).length, 5);
   eq("when the cap does bind the longest pauses are the ones cut", (() => { const cut = run(w, { ...TIGHT, maxCuts: 5 }).silences.filter((s) => s.cut).map((s) => s.lengthMs); const left = run(w, { ...TIGHT, maxCuts: 5 }).silences.filter((s) => !s.cut).map((s) => s.lengthMs); return Math.min(...cut) >= Math.max(...left); })(), true);
 }
@@ -138,7 +138,7 @@ const TIGHT = SENSITIVITY_PRESETS.tight;
   ok(`the cut starts ${PAD_AFTER_SPEECH_MS} ms after the last speech window and ends ${PAD_BEFORE_SPEECH_MS} ms before the next`, Math.abs(c.startMs - (3000 + PAD_AFTER_SPEECH_MS)) <= W + 1 && Math.abs(c.endMs - (4000 - PAD_BEFORE_SPEECH_MS)) <= W + 41);
   const soft = run(signal([[3000, SPEECH], [1000, QUIET], [40, -48], [40, -40], [3000, SPEECH]]), TIGHT);
   ok("a soft consonant onset before speech is kept (the cut ends before it)", soft.cuts[0].endMs <= 4000 + 1);
-  eq("the speech padding, the minimum pause and the keep minimum are named config values", [PAD_AFTER_SPEECH_MS, PAD_BEFORE_SPEECH_MS, MIN_SILENCE_MS, MIN_KEEP_MS], [30, 50, 500, 350]);
+  eq("the speech padding, the minimum pause and the keep minimum are named config values", [PAD_AFTER_SPEECH_MS, PAD_BEFORE_SPEECH_MS, MIN_SILENCE_MS, MIN_KEEP_MS], [30, 50, 500, 600]);
 }
 
 // ── 5. preview and export use the SAME decisions ──

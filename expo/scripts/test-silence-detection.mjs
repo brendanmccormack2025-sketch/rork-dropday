@@ -65,13 +65,13 @@ const cases = [
     expect: (r) => r.cuts.length === 0 && r.skipReason === "too_long",
   },
   {
-    name: "eight pauses: all eight are cut (limit is 14) (60 s)",
+    name: "eight pauses (27.5 s of 62 s): seven are cut, the smallest stays (pause cuts remove at most 40% of a video)",
     windows: build([
       [4000, -22], [1500, -70], [4000, -22], [2000, -70], [4000, -22], [2500, -70],
       [4000, -22], [3000, -70], [4000, -22], [3500, -70], [4000, -22], [4000, -70],
       [4000, -22], [4500, -70], [4000, -22], [5000, -70], [4000, -22],
     ]),
-    expect: (r) => r.cuts.length === 8 && r.silences.length === 8 && r.silences.filter((s) => s.cut).length === 8,
+    expect: (r) => r.cuts.length === 7 && r.silences.length === 8 && !r.silences[0].cut && r.savedMs <= 62000 * 0.4,
   },
   {
     name: "short clip: 5 s with a 3 s pause would leave under the 3 s floor",
@@ -106,9 +106,9 @@ const cases = [
     expect: (r) => r.cuts.length === 1 && r.keepRanges.every((k) => k.lengthMs >= 350),
   },
   {
-    name: "350 ms rule: a 400 ms burst (kept piece ~480 ms) keeps both cuts",
-    windows: build([[8000, -22], [1000, -70], [400, -22], [1000, -70], [8000, -22]], 0),
-    expect: (r) => r.cuts.length === 2 && r.keepRanges.every((k) => k.lengthMs >= 350),
+    name: "600 ms keep rule: a 600 ms burst (kept piece ~680 ms) keeps both cuts",
+    windows: build([[8000, -22], [1000, -70], [600, -22], [1000, -70], [8000, -22]], 0),
+    expect: (r) => r.cuts.length === 2 && r.keepRanges.every((k) => k.lengthMs >= 600),
   },
   {
     name: "head only: 1.5 s of silence then speech: first clip starts 50 ms before speech",

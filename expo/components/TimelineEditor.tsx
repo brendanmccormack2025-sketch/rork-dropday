@@ -6,6 +6,8 @@ import React, {
   useState,
 } from "react";
 import { tapMsInClip } from "@/lib/tapToSeek";
+import { Gesture, GestureDetector } from "react-native-gesture-handler";
+import { clampZoom } from "@/lib/timelineZoom";
 import {
   View,
   ScrollView,
@@ -27,6 +29,9 @@ import { SeamDragOverlay, SeamHandle, type SeamDragView } from "@/components/Sea
 
 // ── Constants ────────────────────────────────────────────────────────────────
 const PX_PER_SEC = 44;
+// Pinch to zoom: the pixels per second of the timeline on screen (one timeline is mounted at a time). Clip lengths in
+// ms never depend on it (effectiveDurationMs uses PX_PER_SEC).
+let pxPerSec = PX_PER_SEC;
 const TIMELINE_H = 64;
 const CLIP_H = 48;
 const CLIP_TOP = (TIMELINE_H - CLIP_H) / 2;
@@ -122,11 +127,11 @@ function clamp(v: number, min: number, max: number) {
 }
 
 function msToPx(ms: number) {
-  return (ms / 1000) * PX_PER_SEC;
+  return (ms / 1000) * pxPerSec;
 }
 
 function pxToMs(px: number) {
-  return (px / PX_PER_SEC) * 1000;
+  return (px / pxPerSec) * 1000;
 }
 
 function msToLabel(ms: number): string {
@@ -143,7 +148,7 @@ export function effectiveDurationMs(c: DraftClip): number {
   const dur = Math.max(0, c.durationMs ?? 0);
   const start = c.trimStartMs ?? 0;
   const end = c.trimEndMs ?? dur;
-  return Math.max(end - start, pxToMs(MIN_CLIP_PX));
+  return Math.max(end - start, (MIN_CLIP_PX / PX_PER_SEC) * 1000);
 }
 
 function buildClipLayouts(clips: DraftClip[]): ClipLayout[] {
@@ -282,6 +287,33 @@ export default function TimelineEditor({
   bands,
   seams,
 }: TimelineEditorProps) {
+  // ── Pinch to zoom (CapCut style): two fingers spread = longer clips, easier to hit a short one ──
+  const [zoom, setZoom] = useState(1);
+  pxPerSec = PX_PER_SEC * zoom;
+  const pinchStartZoom = useRef(1);
+  const lastPinchAtRef = useRef(0);
+  const pinch = useMemo(
+    () =>
+      Gesture.Pinch()
+        .runOnJS(true)
+        .onStart(() => {
+          pinchStartZoom.current = zoomRef.current;
+          lastPinchAtRef.current = Date.now();
+        })
+        .onUpdate((e) => {
+          lastPinchAtRef.current = Date.now();
+          const z = clampZoom(pinchStartZoom.current * e.scale);
+          if (Math.abs(z - zoomRef.current) > 0.02) {
+            zoomRef.current = z;
+            setZoom(z);
+          }
+        })
+        .onEnd(() => {
+          lastPinchAtRef.current = Date.now();
+        }),
+    [],
+  );
+  const zoomRef = useRef(1);
   const scrollRef = useRef<ScrollView>(null);
   const containerW = useRef(1);
 
@@ -333,10 +365,11 @@ export default function TimelineEditor({
   }, []);
 
   // ── Layouts ──────────────────────────────────────────────────────────────
-  const layouts = useMemo(() => buildClipLayouts(clips), [clips]);
+  // zoom is a dependency: the layout is in pixels
+  const layouts = useMemo(() => buildClipLayouts(clips), [clips, zoom]);
   const contentW = useMemo(
     () => Math.max(EDGE_PAD + msToPx(totalDurationMs) + EDGE_PAD, 400),
-    [totalDurationMs],
+    [totalDurationMs, zoom],
   );
 
   const selectedLayout = useMemo(
@@ -348,7 +381,7 @@ export default function TimelineEditor({
   // operations (which change totalDurationMs) never shift the playhead
   const playheadPx = useMemo(
     () => EDGE_PAD + clamp(msToPx(positionMs), 0, msToPx(totalDurationMs)),
-    [positionMs, totalDurationMs],
+    [positionMs, totalDurationMs, zoom],
   );
 
   // ── Drop target indicator position ───────────────────────────────────────
@@ -591,7 +624,7 @@ export default function TimelineEditor({
           }
 
           // ── Tap fallback ──────────────────────────────────────────────
-          if (!dragMovedRef.current) {
+          if (!dragMovedRef.current && Date.now() - lastPinchAtRef.current > 400) {
             const touchPx = dragStartPx.current;
             let hitClip = false;
             for (const l of layoutsRef.current) {
@@ -1008,7 +1041,8 @@ export default function TimelineEditor({
       )}
 
       {/* ── ScrollView with clip bars ── */}
-      <View style={styles.scrollWrap}>
+      <GestureDetector gesture={pinch}>
+      <View style={styles.scrollWrap} collapsable={false}>
         <ScrollView
           ref={scrollRef}
           horizontal
@@ -1037,7 +1071,7 @@ export default function TimelineEditor({
                 <Pressable
                   key={layout.clip.id}
                   onPress={(e) => {
-                    if (dragState) return;
+                    if (dragState || Date.now() - lastPinchAtRef.current < 400) return;
                     onSelectClip(layout.clip.id, tapMsInClip(pxToMs(layout.leftPx - EDGE_PAD), layout.durationMs, layout.widthPx, e.nativeEvent.locationX));
                   }}
                   onLongPress={() => {
@@ -1111,6 +1145,7 @@ export default function TimelineEditor({
           </View>
         </ScrollView>
       </View>
+      </GestureDetector>
 
       {/* ── Dimmed trim segments (outside ScrollView, behind handles) ── */}
       {selectedLayout && selectedLayout.clip.type === "video" && !dragState && !seams && (
@@ -1195,7 +1230,7 @@ export default function TimelineEditor({
               x={x}
               top={CLIP_TOP}
               height={CLIP_H}
-              msPerPx={1000 / PX_PER_SEC}
+              msPerPx={1000 / pxPerSec}
               active={seamDrag !== null && (seamDrag.edge.clipId === h.prev?.clipId || seamDrag.edge.clipId === h.next?.clipId) && seamDrag.edge.side === (h.prev?.clipId === seamDrag.edge.clipId ? "right" : "left")}
               onDragStart={handleSeamStart}
               onDragMove={handleSeamMove}
@@ -1222,7 +1257,7 @@ export default function TimelineEditor({
             x={EDGE_PAD + msToPx(h.outputMs) - scrollX}
             top={CLIP_TOP}
             height={CLIP_H}
-            pxPerMs={PX_PER_SEC / 1000}
+            pxPerMs={pxPerSec / 1000}
             containerW={containerW.current}
             bubbleTop={-112}
           />

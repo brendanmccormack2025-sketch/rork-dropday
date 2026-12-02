@@ -22,3 +22,11 @@ assert.match(choice, /paddingTop: insets\.top \+ 8/, "the back button sits below
 assert.ok(!/titleAccent/.test(choice), "no red question mark in the title");
 assert.ok(/ICONS\[o\.mode\]/.test(choice), "the option symbols and red outlines stay");
 console.log("tap-to-seek: all checks passed");
+// pinch to zoom on the simple timeline
+const zsrc = readFileSync(new URL("../lib/timelineZoom.ts", import.meta.url), "utf8");
+const zjs = ts.transpileModule(zsrc, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2020 } }).outputText;
+const { clampZoom } = await import("data:text/javascript," + encodeURIComponent(zjs));
+assert.deepEqual([clampZoom(0.5), clampZoom(3), clampZoom(20), clampZoom(NaN)], [1, 3, 8, 1]);
+assert.match(tl, /<GestureDetector gesture=\{pinch\}>/, "the timeline can be pinched");
+assert.match(tl, /return Math\.max\(end - start, \(MIN_CLIP_PX \/ PX_PER_SEC\) \* 1000\);/, "clip lengths never depend on the zoom");
+console.log("tap-to-seek: zoom checks passed");

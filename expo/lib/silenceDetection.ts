@@ -48,8 +48,12 @@ export const MIN_RESULT_MS = 3000;
  * Pieces shorter than MIN_KEEP_MS are still never made, so the cap only guards against absurd chopping.
  */
 export const MAX_CUTS = 14;
-export const MAX_CUTS_PER_SECOND = 0.5;
-export const MAX_CUTS_CEILING = 60;
+// Dec 2026: 0.5/s and a ceiling of 60 chopped a 1-minute video with a TV in the background into 36 slivers. A social
+// video reads best with fewer, real pauses removed: about one cut per 4 s, at most 20.
+export const MAX_CUTS_PER_SECOND = 0.25;
+export const MAX_CUTS_CEILING = 20;
+/** Pause cuts (between pieces) never remove more than this share of the video: past it the "silence" is noise. */
+export const MAX_REMOVED_FRACTION = 0.4;
 
 /** The interior cut cap for a clip of this length (ms). */
 export function maxCutsFor(durationMs: number): number {
@@ -57,7 +61,7 @@ export function maxCutsFor(durationMs: number): number {
   return Math.min(MAX_CUTS_CEILING, Math.max(MAX_CUTS, scaled));
 }
 /** No kept piece may be shorter than this; the cut that created it is dropped. */
-export const MIN_KEEP_MS = 350;
+export const MIN_KEEP_MS = 600;
 /** A leading or trailing silence qualifies from this length (no seam, so lower than MIN_SILENCE_MS). */
 export const EDGE_MIN_SILENCE_MS = 250;
 /** Videos longer than this are skipped entirely. */
@@ -105,6 +109,8 @@ export type SkipReason =
   | "no_activity";
 
 export type SilenceDetectionOptions = {
+  /** Share of the video pause cuts may remove at most (default MAX_REMOVED_FRACTION). */
+  maxRemovedFraction?: number;
   /** Real clip duration; defaults to windows.length * windowMs. */
   durationMs?: number;
   noiseFloorPercentile?: number;
@@ -324,6 +330,17 @@ export function detectSilences(
     for (let i = 1; i < chosen.length; i++) {
       if (chosen[i]!.cut.lengthMs < chosen[smallest]!.cut.lengthMs) smallest = i;
     }
+    chosen = chosen.filter((_, i) => i !== smallest);
+  }
+  // 5a. Pause cuts never remove more than MAX_REMOVED_FRACTION of the video (background noise, a TV): the smallest go.
+  const interiorRemoved = (list: typeof chosen) => list.reduce((sum, c) => sum + (c.edge ? 0 : c.cut.lengthMs), 0);
+  while (interiorRemoved(chosen) > durationMs * (options.maxRemovedFraction ?? MAX_REMOVED_FRACTION)) {
+    let smallest = -1;
+    for (let i = 0; i < chosen.length; i++) {
+      if (chosen[i]!.edge) continue;
+      if (smallest < 0 || chosen[i]!.cut.lengthMs < chosen[smallest]!.cut.lengthMs) smallest = i;
+    }
+    if (smallest < 0) break;
     chosen = chosen.filter((_, i) => i !== smallest);
   }
   chosen.sort((a, b) => a.cut.startMs - b.cut.startMs);
