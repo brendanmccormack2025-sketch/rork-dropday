@@ -5,6 +5,7 @@ import React, {
   useEffect,
   useState,
 } from "react";
+import { tapMsInClip } from "@/lib/tapToSeek";
 import {
   View,
   ScrollView,
@@ -70,7 +71,8 @@ interface TimelineEditorProps {
   activeClipIndex: number;
   selectedClipId: string | null;
   onSeek: (positionMs: number) => void;
-  onSelectClip: (clipId: string) => void;
+  /** A clip was tapped; atMs = the exact moment under the finger (the cursor goes there and stops). */
+  onSelectClip: (clipId: string, atMs?: number) => void;
   onClipUpdate: (clipId: string, updates: Partial<DraftClip>) => void;
   /** Called when the user releases a trim handle — the parent should start isolated playback */
   onTrimRelease?: () => void;
@@ -594,7 +596,7 @@ export default function TimelineEditor({
             let hitClip = false;
             for (const l of layoutsRef.current) {
               if (touchPx >= l.leftPx && touchPx <= l.leftPx + l.widthPx) {
-                onSelectClipRef.current(l.clip.id);
+                onSelectClipRef.current(l.clip.id, tapMsInClip(pxToMs(l.leftPx - EDGE_PAD), l.durationMs, l.widthPx, touchPx - l.leftPx));
                 hitClip = true;
                 break;
               }
@@ -1034,9 +1036,9 @@ export default function TimelineEditor({
               return (
                 <Pressable
                   key={layout.clip.id}
-                  onPress={() => {
+                  onPress={(e) => {
                     if (dragState) return;
-                    onSelectClip(layout.clip.id);
+                    onSelectClip(layout.clip.id, tapMsInClip(pxToMs(layout.leftPx - EDGE_PAD), layout.durationMs, layout.widthPx, e.nativeEvent.locationX));
                   }}
                   onLongPress={() => {
                     triggerHaptic(Haptics.ImpactFeedbackStyle.Medium);

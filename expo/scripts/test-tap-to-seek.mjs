@@ -1,0 +1,23 @@
+// Run-through: a tap on a clip puts the cursor exactly there and stops; the edit choice screen is clean and tappable.
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import ts from "typescript";
+
+const src = readFileSync(new URL("../lib/tapToSeek.ts", import.meta.url), "utf8");
+const js = ts.transpileModule(src, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2020 } }).outputText;
+const { tapMsInClip } = await import("data:text/javascript," + encodeURIComponent(js));
+assert.equal(tapMsInClip(2000, 4000, 200, 100), 4000, "the middle of a clip");
+assert.equal(tapMsInClip(2000, 4000, 200, 0), 2000, "its first frame");
+assert.equal(tapMsInClip(2000, 4000, 200, 250), 5999, "never past the clip (stays on it)");
+assert.equal(tapMsInClip(2000, 4000, 200, -5), 2000, "never before it");
+assert.equal(tapMsInClip(0, 300, 60, 30), 150, "a short clip drawn wider maps proportionally");
+
+const edit = readFileSync(new URL("../app/edit.tsx", import.meta.url), "utf8");
+assert.match(edit, /if \(atMs !== undefined\) \{[\s\S]{0,200}setIsPlaying\(false\);[\s\S]{0,400}handleSeekAny\(atMs\);/, "tap: stop and put the cursor there");
+const tl = readFileSync(new URL("../components/TimelineEditor.tsx", import.meta.url), "utf8");
+assert.equal((tl.match(/tapMsInClip\(/g) ?? []).length, 2, "both tap paths pass the exact moment");
+
+const choice = readFileSync(new URL("../app/edit-choice.tsx", import.meta.url), "utf8");
+assert.match(choice, /paddingTop: insets\.top/, "the back button sits below the status bar");
+assert.ok(!/Sparkles|Film|SlidersHorizontal|optionIcon/.test(choice), "no icon circles");
+console.log("tap-to-seek: all checks passed");

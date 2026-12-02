@@ -2371,8 +2371,22 @@ export default function EditScreen() {
     [selectedClipId, clips, textOverlays, pushSnapshot],
   );
 
-  const handleSelectClip = useCallback((clipId: string) => {
+  const handleSelectClip = useCallback((clipId: string, atMs?: number) => {
     triggerHaptic(Haptics.ImpactFeedbackStyle.Light);
+    // A tap at a point of a clip: the cursor goes exactly there and playback stops, ready to split, delete or trim
+    // there. The clip is selected (its red edges show) and stays selected on a second tap at another point.
+    if (atMs !== undefined) {
+      const idx = clips.findIndex((c) => c.id === clipId);
+      if (idx < 0) return;
+      setIsPlaying(false);
+      selectedClipIdxRef.current = idx;
+      isIsolatedRef.current = true;
+      if (clipId !== selectedClipId) trimNeedsSnapshotRef.current = true;
+      setSelectedClipId(clipId);
+      setSelectedOverlayId(null);
+      handleSeekAny(atMs);
+      return;
+    }
     const nextId = clipId === selectedClipId ? null : clipId;
     const idx = nextId ? clips.findIndex((c) => c.id === nextId) : -1;
     selectedClipIdxRef.current = idx;
@@ -2390,7 +2404,7 @@ export default function EditScreen() {
       handleSeek(start);
       setTimeout(() => setIsPlaying(true), 66);
     }
-  }, [selectedClipId, clips, handleSeek]);
+  }, [selectedClipId, clips, handleSeek, handleSeekAny]);
 
   const handleTrim = useCallback(() => {
     if (!selectedClipId) {

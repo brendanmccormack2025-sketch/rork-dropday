@@ -210,7 +210,7 @@ const model = (st) => ({ state: st, durationMs: DURATION });
   ok("the markers are outside the scrolling content, after the playhead overlay (on top of it)", markersAt > scrollEnd && markersAt > playheadAt);
   const z = (name) => Number(new RegExp(name + ": \\{[^}]*zIndex: (\\d+)").exec(tl)?.[1]);
   ok("and above the scrubber's drag zone (zIndex 25) and the clip bars", z("markerHit") > z("playheadOverlay") && z("markerHit") > 25);
-  ok("the clip tap still selects the clip", /onSelectClip\(layout\.clip\.id\)/.test(tl) && /const handleSelectClip[\s\S]{0,400}setSelectedClipId\(nextId\)/.test(edit));
+  ok("the clip tap selects the clip at the tapped moment", /onSelectClip\(layout\.clip\.id, tapMsInClip\(/.test(tl) && /const handleSelectClip[\s\S]{0,1200}setSelectedClipId\(clipId\)/.test(edit));
   ok("and the empty-timeline tap still seeks (the content touch handler is unchanged)", /onTouchEnd=\{handleContentTouchEnd\}/.test(tl));
 }
 
