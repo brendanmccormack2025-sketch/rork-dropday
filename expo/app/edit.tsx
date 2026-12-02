@@ -2164,6 +2164,27 @@ export default function EditScreen() {
     };
   }, [gaplessOn, playerA, playerB, slotA, slotB, stopAtEnd]);
 
+  // Two-player playback switching off while playing (a part was selected, an edit landed) may leave the active player
+  // paused: it had paused itself waiting at a cut ("hold"). Nothing else would start it again (the play state did not
+  // change), so the playback watchdog had to: a ~1 s freeze on every tap of the timeline. Start it here instead.
+  const prevGaplessOnRef = useRef(gaplessOn);
+  useEffect(() => {
+    const was = prevGaplessOnRef.current;
+    prevGaplessOnRef.current = gaplessOn;
+    if (!was || gaplessOn) return;
+    if (!isPlayingRef.current || previewModeRef.current || commitInFlightRef.current) return;
+    const active = activeSlotRef.current === 0 ? playerA : playerB;
+    const standby = activeSlotRef.current === 0 ? playerB : playerA;
+    try {
+      standby.pause();
+      standby.muted = true;
+      active.muted = false;
+      if (!active.playing) active.play();
+    } catch {
+      // the watchdog still covers it
+    }
+  }, [gaplessOn, playerA, playerB]);
+
   // The seam scorecard is sent whenever playback stops (and when two-player playback ends).
   const flushSeamStats = useCallback(() => {
     const st = geStatsRef.current;
@@ -5229,8 +5250,15 @@ export default function EditScreen() {
           />
         )}
 
-        {selectedClipId && clips.length > 0 && !(timelineSeams && precisionOn) && (
-          <View style={styles.cutActionRow}>
+        {/* The row's space is always kept, so selecting a part never resizes the video above (it shrank and jumped);
+            with nothing selected the button is simply invisible and untouchable. */}
+        {clips.length > 0 && !(timelineSeams && precisionOn) && (
+          <View
+            style={[styles.cutActionRow, !selectedClipId && styles.cutActionRowHidden]}
+            pointerEvents={selectedClipId ? "auto" : "none"}
+            accessibilityElementsHidden={!selectedClipId}
+            importantForAccessibility={selectedClipId ? "auto" : "no-hide-descendants"}
+          >
             <Pressable onPress={handleDeletePart} style={styles.deletePartBtn} accessibilityRole="button" accessibilityLabel="Delete this part">
               <Trash2 size={18} color="#fff" strokeWidth={2.2} />
               <UiText style={styles.cutActionText}>Delete this part</UiText>
@@ -5829,6 +5857,7 @@ const styles = StyleSheet.create({
   },
   eNextText: { color: "#fff", fontSize: 16, fontWeight: "900" as const },
   cutActionRow: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 8 },
+  cutActionRowHidden: { opacity: 0 },
   deletePartBtn: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, minHeight: 48, backgroundColor: "#E8291C" },
   undoCutBtn: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, minHeight: 48, backgroundColor: theme.text },
   cutActionText: { color: "#fff", fontSize: 15, fontWeight: "900" as const },

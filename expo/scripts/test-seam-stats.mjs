@@ -16,4 +16,6 @@ recordSeam(st, { kind: "swap", heldMs: 0 });
 eq("3 clean handovers of 4 cuts, one jump and why, one wait", seamSummary(st), { cuts: 4, swaps: 3, hops: 1, clean: 75, byReason: { "no-standby": 1 }, holds: 1, maxHoldMs: 40 });
 eq("the second player keeps the one file loaded even while a clip is selected", /const geUri = isVideo && geSameSource \? clips\[0\]!\.uri : null;/.test(edit), true);
 eq("swaps and hops are counted, and the scorecard is sent when playback stops", [/recordSeam\(geStatsRef\.current, \{ kind: "swap"/.test(edit), /recordSeam\(geStatsRef\.current, \{ kind: "hop", reason: action\.reason/.test(edit), /if \(!isPlaying\) flushSeamStats\(\);/.test(edit), /recordMetric\("gaplessSummary"/.test(edit)], [true, true, true, true]);
+eq("two-player playback switching off while playing restarts the active player (no 1 s freeze on a tap)", /if \(!was \|\| gaplessOn\) return;[\s\S]{0,400}if \(!active\.playing\) active\.play\(\);/.test(edit), true);
+eq("the Delete this part row keeps its space (the video never resizes on select)", /\{clips\.length > 0 && !\(timelineSeams && precisionOn\) && \(\s*<View\s*style=\{\[styles\.cutActionRow, !selectedClipId && styles\.cutActionRowHidden\]\}\s*pointerEvents=\{selectedClipId \? "auto" : "none"\}/.test(edit), true);
 console.log(failed ? `\n${failed} failed` : "\nall passed"); process.exit(failed ? 1 : 0);
