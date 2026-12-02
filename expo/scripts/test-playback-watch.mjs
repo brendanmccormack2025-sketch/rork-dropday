@@ -18,4 +18,5 @@ ok("ready rescue: the right file, loaded -> ready (the logged deadlock: readyToP
 ok("never for a different (old) file", !readyRescueApplies("file:///old.mp4", "file:///a.mp4", "readyToPlay"));
 ok("never while still loading or pending", !readyRescueApplies("file:///a.mp4", "file:///a.mp4", "loading") && !readyRescueApplies(null, "file:///a.mp4", "readyToPlay"));
 ok("the editor checks the active player while not ready", /if \(readyRescueApplies\(loaded, expected, status\)\) \{\s*setVideoReady\(true\);/.test(edit));
+ok("the rescue trusts only a file the player FINISHED loading (never the request: that showed the first take instead of the joined video)", /const loaded = slot === 0 \? loadedOkAUriRef\.current : loadedOkBUriRef\.current;/.test(edit) && /loadedOkAUriRef\.current = appliedAUriRef\.current;/.test(edit) && /appliedAUriRef\.current = ready && target \? target\.uri : null;\s*loadedOkAUriRef\.current = null;\s*playerA\.replace/.test(edit));
 console.log(failed ? `\n${failed} failed` : "\nall passed"); process.exit(failed ? 1 : 0);

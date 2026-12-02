@@ -583,6 +583,12 @@ export default function EditScreen() {
   const PLAYER_LOAD_PENDING = "\u0000pending";
   const loadedAUriRef = useRef<string | null>(null);
   const loadedBUriRef = useRef<string | null>(null);
+  // What each player was REALLY handed (set when replace() runs, after the file check), and the file it has finished
+  // loading since (set by its load event). loadedXUriRef is only the request: it changes before the player does.
+  const appliedAUriRef = useRef<string | null>(null);
+  const appliedBUriRef = useRef<string | null>(null);
+  const loadedOkAUriRef = useRef<string | null>(null);
+  const loadedOkBUriRef = useRef<string | null>(null);
   // Keep imperative player refs in sync with the player instances
   useEffect(() => {
     videoRefA.current = playerA;
@@ -1096,6 +1102,8 @@ export default function EditScreen() {
         const ready = targetUri ? await waitForFileReady(targetUri) : true;
         if (cancelled) return;
         applied = true;
+        appliedAUriRef.current = ready && target ? target.uri : null;
+        loadedOkAUriRef.current = null;
         playerA.replace(ready && target ? { uri: target.uri } : null);
       })();
       return () => {
@@ -1118,6 +1126,8 @@ export default function EditScreen() {
         const ready = targetUri ? await waitForFileReady(targetUri) : true;
         if (cancelled) return;
         applied = true;
+        appliedBUriRef.current = ready && target ? target.uri : null;
+        loadedOkBUriRef.current = null;
         playerB.replace(ready && target ? { uri: target.uri } : null);
       })();
       return () => {
@@ -1156,7 +1166,8 @@ export default function EditScreen() {
     const check = (): boolean => {
       const slot = activeSlotRef.current;
       const p = slot === 0 ? playerA : playerB;
-      const loaded = slot === 0 ? loadedAUriRef.current : loadedBUriRef.current;
+      // only a file the player has FINISHED loading counts (never the request, never the previous take still loaded)
+      const loaded = slot === 0 ? loadedOkAUriRef.current : loadedOkBUriRef.current;
       let status = "";
       try {
         status = String(p.status);
@@ -1534,6 +1545,7 @@ export default function EditScreen() {
   }, []);
 
   const onLoadSlot0 = useCallback((_info: { durationMillis: number }) => {
+    loadedOkAUriRef.current = appliedAUriRef.current;
     if (activeSlotRef.current === 0) {
       videoRetryCountRef.current = 0;
       setVideoLoadError(null);
@@ -1543,6 +1555,7 @@ export default function EditScreen() {
     }
   }, [onPreloadLoad]);
   const onLoadSlot1 = useCallback((_info: { durationMillis: number }) => {
+    loadedOkBUriRef.current = appliedBUriRef.current;
     if (activeSlotRef.current === 1) {
       videoRetryCountRef.current = 0;
       setVideoLoadError(null);
