@@ -37,7 +37,7 @@ for (const slot of ["A", "B"]) {
   ok(`player ${slot}: a dropped load is forgotten so the re-run loads it`,
     new RegExp(`if \\(!applied && loaded${slot}UriRef\\.current === targetUri\\) loaded${slot}UriRef\\.current = PLAYER_LOAD_PENDING;`).test(edit));
   ok(`player ${slot}: marked applied only when replace() really runs`,
-    new RegExp(`if \\(cancelled\\) return;\\s*applied = true;\\s*player${slot}\\.replace\\(`).test(edit));
+    new RegExp(`if \\(cancelled\\) return;\\s*applied = true;\\s*applied${slot}UriRef\\.current = ready && target \\? target\\.uri : null;\\s*loadedOk${slot}UriRef\\.current = null;\\s*player${slot}\\.replace\\(`).test(edit));
 }
 
 console.log(failed ? `\n${failed} FAILED` : "\nall passed");
