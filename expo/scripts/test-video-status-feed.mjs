@@ -23,16 +23,16 @@ const fakePlayer = () => {
   eq("joined video with NO loading status in between: reported anyway", loads, [5265, 12467]);
   // buffering on the same source does not report a new load
   p.status = "loading"; p.fire("statusChange", { status: "loading" }); p.status = "readyToPlay"; p.fire("statusChange", { status: "readyToPlay" });
-  eq("buffering on the same source: no extra report", loads, [5265, 12467]);
+  eq("buffering on the same source reports again, as it always did (a cut video waits for it)", loads, [5265, 12467, 12467]);
   // a new source that does go through loading: still exactly one report
   p.fire("sourceChange"); p.status = "loading"; p.fire("statusChange", { status: "loading" });
   p.duration = 3; p.status = "readyToPlay"; p.fire("statusChange", { status: "readyToPlay" }); p.fire("sourceLoad");
-  eq("normal load: one report, not two (statusChange and sourceLoad)", loads, [5265, 12467, 3000]);
+  eq("normal load: one report, not two (statusChange and sourceLoad)", loads, [5265, 12467, 12467, 3000]);
   // sourceLoad while still loading waits for the ready status
   p.fire("sourceChange"); p.status = "loading"; p.duration = 2; p.fire("sourceLoad");
-  eq("loaded metadata but not ready yet: no report yet", loads.length, 3);
+  eq("loaded metadata but not ready yet: no report yet", loads.length, 4);
   p.status = "readyToPlay"; p.fire("statusChange", { status: "readyToPlay" });
-  eq("...then reported when ready", loads, [5265, 12467, 3000, 2000]);
+  eq("...then reported when ready", loads, [5265, 12467, 12467, 3000, 2000]);
   off();
   eq("unsubscribes everything", ["statusChange", "sourceChange", "sourceLoad", "playingChange", "timeUpdate", "playToEnd"].map((e) => p.count(e)), [0, 0, 0, 0, 0, 0]);
 }

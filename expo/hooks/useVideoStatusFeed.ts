@@ -23,9 +23,10 @@ export type VideoPlaybackStatus = {
 type StatusFeedHandlers = {
   onStatus?: (status: VideoPlaybackStatus) => void;
   /**
-   * Fired once per source: when the player is readyToPlay with a source it has not reported yet. Keyed on the source,
-   * not on a not-ready -> ready transition: on iOS a replace() can go straight from "ready (old file)" to "ready (new
-   * file)" with no loading status in between, and the editor then never learned the joined video had loaded.
+   * Fired whenever the player becomes readyToPlay after not being ready (as always: callers count on it again after a
+   * buffering pause, e.g. playing a cut video), AND once for every new source even when the status never leaves
+   * readyToPlay: on iOS a replace() can go straight from "ready (old file)" to "ready (new file)", and the editor then
+   * never learned the joined video had loaded.
    */
   onLoad?: (info: { durationMillis: number }) => void;
   /** Fired when the player enters the error state. */
@@ -61,7 +62,6 @@ export function attachStatusFeed(player: FeedPlayer, getHandlers: () => StatusFe
   // onLoad bookkeeping: one load report per source (sourceChange starts a new one).
   let loadReported = false;
   const reportLoad = (): void => {
-    if (loadReported) return;
     loadReported = true;
     state.durationMillis = Math.round((player.duration || 0) * 1000);
     handlersRef.current.onLoad?.({ durationMillis: state.durationMillis });
@@ -91,9 +91,10 @@ export function attachStatusFeed(player: FeedPlayer, getHandlers: () => StatusFe
     player.addListener("statusChange", ({ status, error }) => {
       state.isBuffering = status === "loading";
       if (status === "readyToPlay") {
+        const wasLoaded = state.isLoaded;
         state.isLoaded = true;
         state.durationMillis = Math.round((player.duration || 0) * 1000);
-        reportLoad();
+        if (!wasLoaded || !loadReported) reportLoad();
         emit();
         return;
       }
@@ -119,7 +120,7 @@ export function attachStatusFeed(player: FeedPlayer, getHandlers: () => StatusFe
       } catch {
         return;
       }
-      if (status === "readyToPlay") {
+      if (status === "readyToPlay" && !loadReported) {
         state.isLoaded = true;
         reportLoad();
         emit();

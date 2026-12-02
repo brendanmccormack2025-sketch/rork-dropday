@@ -1,4 +1,5 @@
 import type { EditState } from "@/lib/autoEdit/decisions";
+import { shouldShowProgress } from "@/lib/uploadProgress";
 import createContextHook from "@nkzw/create-context-hook";
 import { useQuery, useInfiniteQuery, useMutation, useQueryClient, type InfiniteData } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -1619,8 +1620,16 @@ export const [PostsProvider, usePosts] = createContextHook(() => {
   /** Update the upload progress of an optimistic post (0–100).
    *  Fires from createPost's onProgress callback during background upload.
    *  Only touches the fyp cache if the post is a root Drop (no parent). */
+  // Upload progress arrives dozens of times a second; each update rebuilds the feed's data and re-renders the posts
+  // people are scrolling through (they froze while a post uploaded). Only a whole-percent change, at most every
+  // PROGRESS_MIN_MS, reaches the UI (shouldShowProgress in lib/uploadProgress.ts); 100 % always does.
+  const progressShownRef = useRef<Map<string, { pct: number; at: number }>>(new Map());
   const updateOptimisticProgress = useCallback(
     (tempId: string, progress: number) => {
+      const shown = progressShownRef.current.get(tempId) ?? null;
+      const now = Date.now();
+      if (!shouldShowProgress(shown, progress, now)) return;
+      progressShownRef.current.set(tempId, { pct: Math.round(progress), at: now });
       setOptimisticPosts((prev) => {
         const next = prev.map((p) =>
           p._optimistic?.tempId === tempId

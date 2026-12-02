@@ -1137,6 +1137,18 @@ export default function TimelineEditor({
       {/* ── Trim handles overlay (outside ScrollView) ── */}
       {selectedLayout && selectedLayout.clip.type === "video" && !dragState && !seams && (
         <>
+          {/* Red frame along the kept part, joining the two handles: what stays is obvious at a glance */}
+          <View
+            pointerEvents="none"
+            style={[
+              styles.trimFrame,
+              {
+                left: trimLeftScreen + TRIM_HANDLE_W / 2,
+                width: Math.max(0, trimRightScreen - trimLeftScreen),
+              },
+              isTrimming !== null && styles.trimFrameActive,
+            ]}
+          />
           {/* Left trim handle */}
           <View
             style={[
@@ -1399,12 +1411,27 @@ const styles = StyleSheet.create({
   },
   trimHandleZoneActive: {
     // visual feedback while dragging
+    transform: [{ scaleY: 1.06 }],
+  },
+  // The signature red: the handles and the frame between them.
+  trimFrame: {
+    position: "absolute",
+    top: CLIP_TOP,
+    height: CLIP_H,
+    borderTopWidth: 3,
+    borderBottomWidth: 3,
+    borderColor: theme.accent,
+    zIndex: 29,
+  },
+  trimFrameActive: {
+    borderTopWidth: 4,
+    borderBottomWidth: 4,
   },
   trimHandleBar: {
-    width: 4,
-    height: "70%",
-    borderRadius: 12,
-    backgroundColor: "#FFFFFF",
+    width: 8,
+    height: "100%",
+    borderRadius: 4,
+    backgroundColor: theme.accent,
     alignItems: "center",
     justifyContent: "center",
     gap: 4,
@@ -1417,8 +1444,8 @@ const styles = StyleSheet.create({
   trimHandleGrip: {
     width: 2,
     height: 10,
-    borderRadius: 12,
-    backgroundColor: "rgba(0,0,0,0.3)",
+    borderRadius: 1,
+    backgroundColor: "rgba(255,255,255,0.9)",
   },
 
   // ── Playhead elements ──
