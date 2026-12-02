@@ -1,0 +1,25 @@
+/** One camera at a time (lib/cameraInstances.ts, app/camera.tsx): a new camera waits for the previous one to close. */
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { acquireCamera, othersAlive, onCameraReleased, _resetCameraInstancesForTests, WAIT_FOR_PREVIOUS_MAX_MS } from "../lib/cameraInstances.ts";
+const here = dirname(fileURLToPath(import.meta.url));
+const cam = readFileSync(join(here, "../app/camera.tsx"), "utf8");
+let failed = 0;
+const ok = (n, c) => { console.log(`${c ? "PASS" : "FAIL"}  ${n}`); if (!c) failed++; };
+_resetCameraInstancesForTests();
+const a = acquireCamera();
+ok("the first camera starts at once", a.othersAlive === 0 && a.n === 1);
+const b = acquireCamera();
+ok("a second camera while the first is still closing sees it", b.othersAlive === 1 && othersAlive() === 1);
+let told = 0; const off = onCameraReleased(() => told++);
+a.release();
+ok("when the first is gone the second is told, and is alone", told === 1 && othersAlive() === 0);
+a.release();
+ok("releasing twice counts once", othersAlive() === 0 && told === 1);
+off(); b.release();
+ok("never waits forever (1.5 s at most)", WAIT_FOR_PREVIOUS_MAX_MS === 1500);
+ok("the preview is not started until the previous camera is gone", /\{facingLoaded && previousGone && \(\s*<CameraView/.test(cam) && /const viewMounted = !!permission\?\.granted && facingLoaded && previousGone;/.test(cam));
+ok("each camera screen releases its slot when it closes", /useEffect\(\(\) => \(\) => camInstance\.current\?\.release\(\), \[\]\);/.test(cam));
+ok("every camera opening is logged with its own number (not once per app run)", /recordBreadcrumb\(`camera #\$\{camN\}: screen mounted`\)/.test(cam) && /recordBreadcrumb\(`camera #\$\{camN\}: ready`\)/.test(cam));
+console.log(failed ? `\n${failed} failed` : "\nall passed"); process.exit(failed ? 1 : 0);

@@ -301,7 +301,7 @@ function rig(opts = {}) {
   ok("double-tap flip only on the preview zone, clear of the controls and tools; single taps do nothing", /numberOfTaps\(2\)/.test(cam) && /styles\.previewZone, \{ bottom: insets\.bottom \+ CONTROLS_ZONE, right: TOOLS_ZONE \}/.test(cam) && !/numberOfTaps\(1\)/.test(cam));
   ok("the hint text", /Tap to record  ·  Tap again to stop/.test(cam));
   ok("the last used camera is remembered, the default is the front camera", /trial:cameraFacing/.test(hook) && /useState<"back" \| "front">\("front"\)/.test(hook) && /AsyncStorage\.setItem\(FACING_KEY/.test(hook));
-  ok("the view waits for the remembered camera, then stays mounted (no remount on a flip)", /\{facingLoaded && \(\s*<CameraView/.test(cam));
+  ok("the view waits for the remembered camera, then stays mounted (no remount on a flip)", /\{facingLoaded && previousGone && \(\s*<CameraView/.test(cam));
   ok("a flip while recording waits for onCameraReady only (a timeout just covers a camera that never says), no fixed delay", /afterFlipSettled/.test(hook) && /readyWaitersRef/.test(hook) && /FLIP_FIRST_TRY_MS = 150/.test(hook) && !/FLIP_READY_TIMEOUT_MS|FLIP_AFTER_SETTLE_MS|FLIP_SETTLE_MS/.test(hook));
   const ctl2 = read("../lib/recordingController.ts");
   ok("after a flip: first try ~150 ms (earlier on onCameraReady), then a retry every 50 ms, up to 15 tries", /MAX_START_RETRIES = 15/.test(ctl2) && /RETRY_SPACING_MS = 50/.test(ctl2) && /setTimeout\(resolve, FLIP_FIRST_TRY_MS\)/.test(hook) && /readyWaitersRef\.current\.push/.test(hook));

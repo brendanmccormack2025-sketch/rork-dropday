@@ -22,6 +22,7 @@ import { Gesture, GestureDetector, GestureHandlerRootView } from "react-native-g
 import { runOnJS } from "react-native-reanimated";
 import * as Haptics from "expo-haptics";
 import { enterRecordingMode, restorePlaybackMode } from "@/lib/audioSession";
+import { AFTER_PREVIOUS_MS, WAIT_FOR_PREVIOUS_MAX_MS, acquireCamera, onCameraReleased, othersAlive } from "@/lib/cameraInstances";
 import { Camera as CameraIcon, Check, Delete, RefreshCw, X, Zap, ZapOff } from "lucide-react-native";
 
 import PrimaryButton from "@/components/PrimaryButton";
@@ -214,14 +215,47 @@ function CameraScreen({ onFailure }: { onFailure: (reason: string) => void }) {
   useEffect(() => () => void screenLight.off().catch(() => {}), [screenLight]);
 
   // Start watchdog: a camera that has not reported ready in time (or failed to mount) is a failed start, not a freeze.
-  const viewMounted = !!permission?.granted && facingLoaded;
-  // how far the camera got, for crashes that leave no report (uploaded at the next launch)
-  useEffect(() => recordBreadcrumb("camera: screen mounted"), []);
+  // One camera at a time (lib/cameraInstances.ts): if the previous camera screen is still closing (just after a post),
+  // wait until it is gone before starting this one, or iOS can leave this preview black.
+  const camInstance = useRef<ReturnType<typeof acquireCamera> | null>(null);
+  if (!camInstance.current) camInstance.current = acquireCamera();
+  const camN = camInstance.current.n;
+  const [previousGone, setPreviousGone] = useState(() => camInstance.current!.othersAlive === 0);
   useEffect(() => {
-    if (viewMounted) recordBreadcrumb("camera: preview mounted");
+    const inst = camInstance.current!;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let unsub: (() => void) | null = null;
+    if (!previousGone) {
+      const startedWait = Date.now();
+      recordBreadcrumb(`camera #${camN}: waiting for the previous camera`, { othersAlive: inst.othersAlive });
+      const go = (why: string) => {
+        if (timer) clearTimeout(timer);
+        unsub?.();
+        timer = setTimeout(() => {
+          recordBreadcrumb(`camera #${camN}: start (${why})`, { waitedMs: Date.now() - startedWait });
+          setPreviousGone(true);
+        }, why === "previous gone" ? AFTER_PREVIOUS_MS : 0);
+      };
+      unsub = onCameraReleased(() => {
+        if (othersAlive() === 0) go("previous gone");
+      });
+      timer = setTimeout(() => go("waited max"), WAIT_FOR_PREVIOUS_MAX_MS);
+    }
+    return () => {
+      if (timer) clearTimeout(timer);
+      unsub?.();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => () => camInstance.current?.release(), []);
+  const viewMounted = !!permission?.granted && facingLoaded && previousGone;
+  // how far the camera got, for crashes that leave no report (uploaded at the next launch)
+  useEffect(() => recordBreadcrumb(`camera #${camN}: screen mounted`), [camN]);
+  useEffect(() => {
+    if (viewMounted) recordBreadcrumb(`camera #${camN}: preview mounted`);
   }, [viewMounted]);
   useEffect(() => {
-    if (isCameraReady) recordBreadcrumb("camera: ready");
+    if (isCameraReady) recordBreadcrumb(`camera #${camN}: ready`);
   }, [isCameraReady]);
   useEffect(() => {
     if (cameraMountError) {
@@ -456,7 +490,7 @@ function CameraScreen({ onFailure }: { onFailure: (reason: string) => void }) {
       <StatusBar style="light" hidden={false} />
 
       {/* One CameraView, mounted for the whole screen and never replaced: a flip only changes `facing`. */}
-      {facingLoaded && (
+      {facingLoaded && previousGone && (
         <CameraView
           ref={cameraRef}
           style={StyleSheet.absoluteFill}
