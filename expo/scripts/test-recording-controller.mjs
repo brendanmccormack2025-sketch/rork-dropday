@@ -108,7 +108,8 @@ function rig(opts = {}) {
   c.toggle();
   await c.settled();
   eq("refused twice: one message, back to idle, nothing saved", [r.errors, c.state, r.segments.length], [["Couldn't start recording. Tap record to try again."], "idle", 0]);
-  eq("both refusals are logged", failures, [false, true]);
+  eq("every refusal is logged (two retries, then the final one)", failures, [false, false, true]);
+  eq("tried three times in all", r.log.filter((l) => l.startsWith("record(")).length, 3);
   eq("the message no longer blames a phone call", /call/i.test(r.errors[0]), false);
 }
 
@@ -287,7 +288,7 @@ function rig(opts = {}) {
   const hook = read("../hooks/useCameraRecorder.ts");
   const layout = read("../app/_layout.tsx");
   ok("no restart loop in the hook: no while loop around recordAsync, the controller does the work", !/while \(keepRecording\)|keepRecording/.test(hook) && /new RecordingController\(/.test(hook));
-  ok("the controller records again only for a flip made while recording (never after a stop)", !/while \(true\)/.test(read("../lib/recordingController.ts")) && (read("../lib/recordingController.ts").match(/this\.deps\.record\(/g) ?? []).length === 3 && /if \(continuation\)/.test(read("../lib/recordingController.ts")));
+  ok("the controller records again only for a flip made while recording (never after a stop)", !/while \(true\)/.test(read("../lib/recordingController.ts")) && (read("../lib/recordingController.ts").match(/this\.deps\.record\(/g) ?? []).length === 2 && /if \(continuation\)/.test(read("../lib/recordingController.ts")));
   ok("the camera view is created once, with the facing prop, and is not keyed", (cam.match(/<CameraView/g) ?? []).length === 1 && /facing=\{facing\}/.test(cam) && !/<CameraView[^>]*key=/.test(cam));
   ok("no white overlays or flashes: no #fff full-screen fills, no front flash", !/backgroundColor: "#fff"[\s\S]{0,40}opacity/.test(cam) && !/frontFlash|flipFlash/.test(cam) && /fullscreen: \{ flex: 1, backgroundColor: "#000" \}/.test(cam));
   ok("the camera screen's own background is black (the light app background never shows through)", /contentStyle: \{ backgroundColor: "#000" \}/.test(layout));

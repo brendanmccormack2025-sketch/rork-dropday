@@ -21,7 +21,7 @@ import { BlurView } from "expo-blur";
 import { Gesture, GestureDetector, GestureHandlerRootView } from "react-native-gesture-handler";
 import { runOnJS } from "react-native-reanimated";
 import * as Haptics from "expo-haptics";
-import { ensureRecordingAudio, enterRecordingMode, restorePlaybackMode } from "@/lib/audioSession";
+import { enterRecordingMode, restorePlaybackMode } from "@/lib/audioSession";
 import { Camera as CameraIcon, Check, Delete, RefreshCw, X, Zap, ZapOff } from "lucide-react-native";
 
 import PrimaryButton from "@/components/PrimaryButton";
@@ -237,24 +237,17 @@ function CameraScreen({ onFailure }: { onFailure: (reason: string) => void }) {
     return () => clearInterval(id);
   }, [viewMounted, isCameraReady, cameraMountError, onFailure]);
 
-  // Audio session: allow recording while the camera is mounted.
-  useEffect(() => {
-    enterRecordingMode();
-    return () => restorePlaybackMode();
-  }, []);
-  // ...and again whenever the camera is ready or comes back into view (back from the editor, whose video playback
-  // switched the session to playback-only): a session without recording freezes the preview.
-  useEffect(() => {
-    if (isCameraReady) void ensureRecordingAudio();
-  }, [isCameraReady]);
   // While the editor (or anything else) is on top, the camera's MICROPHONE is off (mute={!isFocused}) and the phone is
   // back in playback mode, so the editor's video owns the audio. Before, the camera kept recording audio underneath and
   // fought the editor's players for the audio session: playback froze. Only the microphone: turning the whole camera
   // off and on (active) left a black preview.
   const isFocused = useIsFocused();
+  // Audio: one switch to record mode when the camera comes into view (also on first open), back to playback when it
+  // leaves. Nothing touches the audio session at the moment a recording starts: the camera configures it itself then,
+  // and a second change at that instant made iOS abort every recording ("Couldn't start recording").
   useFocusEffect(
     useCallback(() => {
-      void ensureRecordingAudio();
+      enterRecordingMode();
       return () => restorePlaybackMode();
     }, []),
   );

@@ -57,8 +57,9 @@ export const NOT_READY_TEXT = "Camera not ready. Please try again.";
 export const NOT_SAVED_TEXT = "Recording could not be saved. Please try again.";
 /** iOS refuses to record while the microphone is taken (a phone or FaceTime call, another app recording). */
 export const RECORDING_FAILED_TEXT = "Couldn't start recording. Tap record to try again.";
-/** A failed first start is retried once after this pause (the record dep re-applies the recording audio session). */
-export const START_RETRY_MS = 300;
+/** A refused start is retried after these pauses (the camera may still be re-adding its microphone, e.g. just back
+ *  from the editor). Nothing else is changed between tries. */
+export const START_RETRY_DELAYS_MS = [400, 900];
 
 /** What the person sees when the camera refuses to record: never a raw native exception. */
 export function recordingErrorText(e: unknown): string {
@@ -247,17 +248,20 @@ export class RecordingController {
         }
       } else {
         this.deps.onRunStart?.(startedAt);
-        try {
-          result = await this.deps.record(maxSec);
-        } catch (first) {
-          // Usually the audio session was taken back by a video player a moment earlier: try once more.
-          this.deps.onRecordFailure?.(first, { retried: false });
-          if (this.stopRequested || this.flipRequested) throw first;
-          await this.deps.delay(START_RETRY_MS);
-          if (this.stopRequested || this.flipRequested) throw first;
-          startedAt = this.deps.now();
-          this.deps.onRunStart?.(startedAt);
-          result = await this.deps.record(maxSec);
+        let attempt = 0;
+        for (;;) {
+          try {
+            result = await this.deps.record(maxSec);
+            break;
+          } catch (err) {
+            if (attempt >= START_RETRY_DELAYS_MS.length || this.stopRequested || this.flipRequested) throw err;
+            this.deps.onRecordFailure?.(err, { retried: false });
+            await this.deps.delay(START_RETRY_DELAYS_MS[attempt]!);
+            attempt++;
+            if (this.stopRequested || this.flipRequested) throw err;
+            startedAt = this.deps.now();
+            this.deps.onRunStart?.(startedAt);
+          }
         }
       }
     } catch (e) {

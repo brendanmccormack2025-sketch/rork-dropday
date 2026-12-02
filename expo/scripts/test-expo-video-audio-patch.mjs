@@ -28,7 +28,6 @@ ok("an expo-video that changed shape is reported, not silently skipped", patch("
 const pkg = JSON.parse(readFileSync(join(here, "../package.json"), "utf8"));
 ok("runs on install and on EAS builds", /patch-expo-video-audio\.js/.test(pkg.scripts.postinstall) && /patch-expo-video-audio\.js/.test(pkg.scripts["eas-build-post-install"]));
 const cam = readFileSync(join(here, "../app/camera.tsx"), "utf8");
-ok("the camera re-applies recording mode when ready and when it comes back into view", /if \(isCameraReady\) void ensureRecordingAudio\(\)/.test(cam) && /useFocusEffect\(\s*useCallback\(\(\) => \{\s*void ensureRecordingAudio\(\);/.test(cam));
+ok("the camera switches to record mode once when it comes into view, and never at the moment a recording starts", /useFocusEffect\(\s*useCallback\(\(\) => \{\s*enterRecordingMode\(\);\s*return \(\) => restorePlaybackMode\(\);/.test(cam) && !/ensureRecordingAudio/.test(cam) && !/ensureRecordingAudio/.test(readFileSync(join(here, "../hooks/useCameraRecorder.ts"), "utf8")));
 ok("the camera's microphone is off while something is on top of it; the camera itself is never switched off (black preview)", /mute=\{!isFocused\}/.test(cam) && !/active=\{/.test(cam) && /const isFocused = useIsFocused\(\)/.test(cam));
-ok("leaving the camera's view gives the phone back to playback; coming back re-enables recording", /void ensureRecordingAudio\(\);\s*return \(\) => restorePlaybackMode\(\);/.test(cam));
 console.log(failed ? `\n${failed} failed` : "\nall passed"); process.exit(failed ? 1 : 0);
