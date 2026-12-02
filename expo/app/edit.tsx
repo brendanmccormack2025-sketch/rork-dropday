@@ -41,6 +41,7 @@ import { documentDirectory, getInfoAsync, makeDirectoryAsync, copyAsync, deleteA
 import { draftLeftovers, stagedCopiesToDelete } from "@/lib/storageCleanupCore";
 import { leaveAfterPost, type NavLike } from "@/lib/afterPostNav";
 import { STUCK_MS, WATCH_EVERY_MS, playbackWatchTicks, replayPlaysDirectly, shortUri } from "@/lib/playbackWatch";
+import { newSeamStats, recordSeam, seamSummary } from "@/lib/seamStats";
 import { ensurePlaybackAudio } from "@/lib/audioSession";
 import { waitForFileReady } from "@/lib/waitForFileReady";
 import * as Haptics from "expo-haptics";
@@ -92,7 +93,7 @@ import { resetCaptionLook, usableCaptionStyle, withCaptionLook } from "@/lib/tra
 import { supportedFontNames, supportsCaptionFont, supportsTextOutline, supportsTextOverlays } from "@/modules/video-render";
 import { RENDER_FINAL_IDLE_MS, RenderAhead, type AheadState } from "@/lib/renderAhead";
 import { cancelRender } from "@/modules/video-render";
-import { recordClientError, recordBreadcrumb } from "@/lib/clientErrors";
+import { recordClientError, recordBreadcrumb, recordMetric } from "@/lib/clientErrors";
 import { POST_FAILED_TEXT, renderWithCaptionFallback, safePost, type RenderStepResult } from "@/lib/safePost";
 import type { EditOverlay } from "@/lib/editModel";
 import { stageExportFallback, startPostExport } from "@/lib/exportEdit";
@@ -2002,7 +2003,10 @@ export default function EditScreen() {
     slotA.value = activeSlot === 0 ? 1 : 0;
     slotB.value = activeSlot === 1 ? 1 : 0;
   }, [activeSlot, slotA, slotB]);
-  const geUri = geEligible ? clips[0]!.uri : null;
+  // The second player keeps the file loaded whenever every piece comes from ONE file, not only while two-player
+  // playback is on: selecting a clip (after a split or a trim) switched it off and unloaded the file, so the first cuts
+  // after that had no standby and were jumped with a seek (the stutter after an edit).
+  const geUri = isVideo && geSameSource ? clips[0]!.uri : null;
   const gePreloadSet = useRef(false);
   useEffect(() => {
     if (geUri) {
@@ -2018,6 +2022,9 @@ export default function EditScreen() {
   }, [geUri]);
   const geStandbyRef = useRef<StandbyState | null>(null);
   const geHeldSince = useRef<number | null>(null);
+  // Scorecard of one stretch of two-player playback (logged as gaplessSummary when it stops): clean handovers, jumps
+  // over a cut by reason, and the waits at a cut.
+  const geStatsRef = useRef(newSeamStats());
   const geLatency = useRef<number>(rememberedLatency());
   useEffect(() => {
     geOnRef.current = gaplessOn;
@@ -2086,6 +2093,7 @@ export default function EditScreen() {
           }
           break;
         case "swap": {
+          recordSeam(geStatsRef.current, { kind: "swap", heldMs: geHeldSince.current === null ? 0 : now - geHeldSince.current });
           const newSlot: 0 | 1 = aSlot === 0 ? 1 : 0;
           const start = segs[action.toIndex]!.srcStartMs;
           // late = the active player had to wait for it; early = it was already past the start
@@ -2114,6 +2122,7 @@ export default function EditScreen() {
           A.pause();
           break;
         case "hop":
+          recordSeam(geStatsRef.current, { kind: "hop", reason: action.reason, heldMs: geHeldSince.current === null ? 0 : now - geHeldSince.current });
           // the cut costs a seek: say why, so a recording of a stall can be explained
           recordBreadcrumb(`gapless: hop over a cut (${action.reason})`, { reason: action.reason, piece: action.toIndex, heldMs: geHeldSince.current === null ? 0 : Math.round(now - geHeldSince.current), latencyMs: geLatency.current });
           if (sb?.playing) B.pause();
@@ -2148,12 +2157,23 @@ export default function EditScreen() {
     return () => {
       alive = false;
       cancelAnimationFrame(raf);
+      flushSeamStats();
       geOnRef.current = false;
       geStandbyRef.current = null;
       geHeldSince.current = null;
     };
   }, [gaplessOn, playerA, playerB, slotA, slotB, stopAtEnd]);
 
+  // The seam scorecard is sent whenever playback stops (and when two-player playback ends).
+  const flushSeamStats = useCallback(() => {
+    const st = geStatsRef.current;
+    geStatsRef.current = newSeamStats();
+    const summary = seamSummary(st);
+    if (summary) void recordMetric("gaplessSummary", { ...summary, pieces: virtualSegsRef.current.length });
+  }, []);
+  useEffect(() => {
+    if (!isPlaying) flushSeamStats();
+  }, [isPlaying, flushSeamStats]);
   // Pausing stops the playhead exactly where the player stopped, not at its last (up to 200 ms old) progress event.
   useEffect(() => {
     if (isPlaying || stepRef.current !== "cuts" || previewModeRef.current || commitInFlightRef.current) return;
