@@ -22,7 +22,11 @@ export type VideoPlaybackStatus = {
 
 type StatusFeedHandlers = {
   onStatus?: (status: VideoPlaybackStatus) => void;
-  /** Fired once per source load, when the player becomes readyToPlay. */
+  /**
+   * Fired once per source: when the player is readyToPlay with a source it has not reported yet. Keyed on the source,
+   * not on a not-ready -> ready transition: on iOS a replace() can go straight from "ready (old file)" to "ready (new
+   * file)" with no loading status in between, and the editor then never learned the joined video had loaded.
+   */
   onLoad?: (info: { durationMillis: number }) => void;
   /** Fired when the player enters the error state. */
   onError?: (message: string) => void;
@@ -44,67 +48,97 @@ export function useVideoStatusFeed(
 
   useEffect(() => {
     if (!player) return;
-
-    const state = {
-      isLoaded: false,
-      isPlaying: false,
-      positionMillis: 0,
-      durationMillis: 0,
-      isBuffering: false,
-    };
-
-    const emit = (didJustFinish = false, error?: string): void => {
-      handlersRef.current.onStatus?.({
-        isLoaded: state.isLoaded,
-        isPlaying: state.isPlaying,
-        positionMillis: state.positionMillis,
-        durationMillis: state.durationMillis,
-        isBuffering: state.isBuffering,
-        didJustFinish,
-        ...(error !== undefined ? { error } : {}),
-      });
-    };
-
-    const subscriptions = [
-      player.addListener("statusChange", ({ status, error }) => {
-        state.isBuffering = status === "loading";
-        if (status === "readyToPlay") {
-          const wasLoaded = state.isLoaded;
-          state.isLoaded = true;
-          state.durationMillis = Math.round((player.duration || 0) * 1000);
-          if (!wasLoaded) {
-            handlersRef.current.onLoad?.({
-              durationMillis: state.durationMillis,
-            });
-          }
-          emit();
-          return;
-        }
-        state.isLoaded = false;
-        if (status === "error") {
-          state.isPlaying = false;
-          const message = error?.message ?? "Video playback error";
-          handlersRef.current.onError?.(message);
-          emit(false, message);
-          return;
-        }
-        emit();
-      }),
-      player.addListener("playingChange", ({ isPlaying }) => {
-        state.isPlaying = isPlaying;
-        emit();
-      }),
-      player.addListener("timeUpdate", ({ currentTime }) => {
-        state.positionMillis = Math.round(currentTime * 1000);
-        emit();
-      }),
-      player.addListener("playToEnd", () => {
-        emit(true);
-      }),
-    ];
-
-    return () => {
-      for (const sub of subscriptions) sub.remove();
-    };
+    return attachStatusFeed(player, () => handlersRef.current);
   }, [player]);
+}
+
+type FeedPlayer = Pick<VideoPlayer, "addListener" | "duration" | "status">;
+
+/** The feed itself (pure, so it is tested with a fake player). Returns the unsubscribe. */
+export function attachStatusFeed(player: FeedPlayer, getHandlers: () => StatusFeedHandlers): () => void {
+  const handlersRef = { get current() { return getHandlers(); } };
+
+  // onLoad bookkeeping: one load report per source (sourceChange starts a new one).
+  let loadReported = false;
+  const reportLoad = (): void => {
+    if (loadReported) return;
+    loadReported = true;
+    state.durationMillis = Math.round((player.duration || 0) * 1000);
+    handlersRef.current.onLoad?.({ durationMillis: state.durationMillis });
+  };
+
+  const state = {
+    isLoaded: false,
+    isPlaying: false,
+    positionMillis: 0,
+    durationMillis: 0,
+    isBuffering: false,
+  };
+
+  const emit = (didJustFinish = false, error?: string): void => {
+    handlersRef.current.onStatus?.({
+      isLoaded: state.isLoaded,
+      isPlaying: state.isPlaying,
+      positionMillis: state.positionMillis,
+      durationMillis: state.durationMillis,
+      isBuffering: state.isBuffering,
+      didJustFinish,
+      ...(error !== undefined ? { error } : {}),
+    });
+  };
+
+  const subscriptions = [
+    player.addListener("statusChange", ({ status, error }) => {
+      state.isBuffering = status === "loading";
+      if (status === "readyToPlay") {
+        state.isLoaded = true;
+        state.durationMillis = Math.round((player.duration || 0) * 1000);
+        reportLoad();
+        emit();
+        return;
+      }
+      state.isLoaded = false;
+      if (status === "error") {
+        state.isPlaying = false;
+        const message = error?.message ?? "Video playback error";
+        handlersRef.current.onError?.(message);
+        emit(false, message);
+        return;
+      }
+      emit();
+    }),
+    // A new source (replace()): its load has to be reported again, even if the status never leaves readyToPlay.
+    player.addListener("sourceChange", () => {
+      loadReported = false;
+    }),
+    // The new source finished loading. If the status is already readyToPlay (no statusChange will come), report now.
+    player.addListener("sourceLoad", () => {
+      let status = "";
+      try {
+        status = String(player.status);
+      } catch {
+        return;
+      }
+      if (status === "readyToPlay") {
+        state.isLoaded = true;
+        reportLoad();
+        emit();
+      }
+    }),
+    player.addListener("playingChange", ({ isPlaying }) => {
+      state.isPlaying = isPlaying;
+      emit();
+    }),
+    player.addListener("timeUpdate", ({ currentTime }) => {
+      state.positionMillis = Math.round(currentTime * 1000);
+      emit();
+    }),
+    player.addListener("playToEnd", () => {
+      emit(true);
+    }),
+  ];
+
+  return () => {
+    for (const sub of subscriptions) sub.remove();
+  };
 }
