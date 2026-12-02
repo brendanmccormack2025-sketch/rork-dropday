@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { STUCK_MS, WATCH_EVERY_MS, playbackWatchTicks } from "../lib/playbackWatch.ts";
+import { STUCK_MS, WATCH_EVERY_MS, playbackWatchTicks, readyRescueApplies } from "../lib/playbackWatch.ts";
 const here = dirname(fileURLToPath(import.meta.url));
 const edit = readFileSync(join(here, "../app/edit.tsx"), "utf8");
 const audio = readFileSync(join(here, "../lib/audioSession.ts"), "utf8");
@@ -14,4 +14,8 @@ ok("the editor puts the phone in plain playback on open and when the video is re
 ok("ensurePlaybackAudio always applies (not skipped by the module's own flag)", /export async function ensurePlaybackAudio[\s\S]*?recordingMode = false;\s*try \{\s*await setAudioModeAsync\(\{ allowsRecording: false/.test(audio));
 ok("a stuck player is logged with both players' state, then unstuck", /kind: "playbackStuck"/.test(edit) && /a: snap\(playerA\),\s*b: snap\(playerB\)/.test(edit) && /await ensurePlaybackAudio\(\);\s*try \{\s*active\.play\(\);/.test(edit));
 ok("the result of the try is logged; at most 3 tries per editor", /kind: "playbackRecovered"/.test(edit) && /stuckTriesRef\.current >= 3/.test(edit));
+ok("ready rescue: the right file, loaded -> ready (the logged deadlock: readyToPlay, videoReady false)", readyRescueApplies("file:///a.mp4", "file:///a.mp4", "readyToPlay"));
+ok("never for a different (old) file", !readyRescueApplies("file:///old.mp4", "file:///a.mp4", "readyToPlay"));
+ok("never while still loading or pending", !readyRescueApplies("file:///a.mp4", "file:///a.mp4", "loading") && !readyRescueApplies(null, "file:///a.mp4", "readyToPlay"));
+ok("the editor checks the active player while not ready", /if \(readyRescueApplies\(loaded, expected, status\)\) \{\s*setVideoReady\(true\);/.test(edit));
 console.log(failed ? `\n${failed} failed` : "\nall passed"); process.exit(failed ? 1 : 0);

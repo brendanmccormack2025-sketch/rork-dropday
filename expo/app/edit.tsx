@@ -40,7 +40,7 @@ import { useVideoStatusFeed, type VideoPlaybackStatus } from "@/hooks/useVideoSt
 import { documentDirectory, getInfoAsync, makeDirectoryAsync, copyAsync, deleteAsync, readDirectoryAsync } from "@/lib/fileSystemCompat";
 import { draftLeftovers, stagedCopiesToDelete } from "@/lib/storageCleanupCore";
 import { leaveAfterPost, type NavLike } from "@/lib/afterPostNav";
-import { STUCK_MS, WATCH_EVERY_MS, playbackWatchTicks } from "@/lib/playbackWatch";
+import { STUCK_MS, WATCH_EVERY_MS, playbackWatchTicks, readyRescueApplies } from "@/lib/playbackWatch";
 import { ensurePlaybackAudio } from "@/lib/audioSession";
 import { waitForFileReady } from "@/lib/waitForFileReady";
 import * as Haptics from "expo-haptics";
@@ -1144,6 +1144,39 @@ export default function EditScreen() {
       playerB.pause();
     }
   }, [playerA, playerB, activeSlot, isPlaying, videoReady, previewMode]);
+
+  // Ready rescue. videoReady is reset when the clip changes (e.g. the joined video replaces the recorded clips); if the
+  // active player had ALREADY loaded that exact file, no new "loaded" event comes, videoReady stays false, and play()
+  // above is never called: the play button said playing while the player sat still (logged as playbackStuck with
+  // status readyToPlay, playing false, videoReady false). So: while not ready, look at the active player itself.
+  useEffect(() => {
+    if (videoReady) return;
+    const expected = videoSource?.uri ?? null;
+    if (!expected) return;
+    const check = (): boolean => {
+      const slot = activeSlotRef.current;
+      const p = slot === 0 ? playerA : playerB;
+      const loaded = slot === 0 ? loadedAUriRef.current : loadedBUriRef.current;
+      let status = "";
+      try {
+        status = String(p.status);
+      } catch {
+        return false;
+      }
+      if (readyRescueApplies(loaded, expected, status)) {
+        setVideoReady(true);
+        return true;
+      }
+      return false;
+    };
+    if (check()) return;
+    let n = 0;
+    const id = setInterval(() => {
+      n++;
+      if (check() || n >= 40) clearInterval(id); // every 100 ms for up to 4 s
+    }, 100);
+    return () => clearInterval(id);
+  }, [videoReady, videoSource, activeSlot, playerA, playerB, videoKey]);
 
   // Rendered-file preview: load/unload the file, play or pause it with the editor's
   // play state, and report its position (= output time) as the playhead.
