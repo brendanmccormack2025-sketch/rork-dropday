@@ -177,7 +177,7 @@ const segs = buildSegments(clips);
   ok("playback never waits for a render and never shows a loading state for it", /const waitForPreview = false/.test(edit));
   ok("a cut changes the edit list without resetting the player (soft commit): no pause, no re-seek unless its moment was cut out", /softReplaceClips\(nextClips, newPosition\)/.test(edit) && /Math\.abs\(player\.currentTime \* 1000 - wantedMs\) > 40/.test(edit));
   ok("unchanged pieces keep their clip, so selection and keys survive an edit", /reuse\(c\) \?\? \{ \.\.\.base/.test(edit));
-  ok("the playback loop watches the player every frame and skips removed ranges (playbackTick)", /requestAnimationFrame\(tick\)/.test(edit) && /playbackTick\(\{ segs: virtualSegsRef\.current/.test(edit));
+  ok("the playback loop watches the player every frame and skips removed ranges (playbackTick)", /requestAnimationFrame\(tick\)/.test(edit) && /playbackTick\(\{ segs: liveSegs\(\)/.test(edit));
   ok("the playhead is read from the player (getPositionMs) and the timeline knows when it plays", /getPositionMs=\{samplePlayheadMs\}/.test(edit) && /isPlaying=\{isPlaying\}/.test(edit));
   ok("selecting a clip on the timeline plays that clip only (the playhead stays if it is inside the clip), and tapping off returns to the whole video", /const handleSelectPiece[\s\S]{0,1200}isIsolatedRef\.current = true/.test(edit) && /onSelectClip=\{handleSelectPiece\}/.test(edit) && /const handleClearSelection/.test(edit));
   ok("Split and Delete go through the reversible edit", /const handleSplitAtPlayhead[\s\S]{0,700}userEdit\(\(\) => next\)/.test(edit) && /const handleDeleteSelected[\s\S]{0,900}userEdit\(\(\) => plan\.next\)/.test(edit));

@@ -177,6 +177,7 @@ import {
 } from "@/providers/PostsProvider";
 import TimelineEditor, { effectiveDurationMs } from "@/components/TimelineEditor";
 import { clipUnderPlayheadBy } from "@/lib/clipUnderPlayhead";
+import { JUMP_REPORTS_MAX, isUnexpectedJump } from "@/lib/playheadJump";
 
 const clipUnderPlayhead = (clips: readonly DraftClip[], atMs: number) => clipUnderPlayheadBy(clips, atMs, effectiveDurationMs);
 import GuardedTimeline from "@/components/GuardedTimeline";
@@ -732,6 +733,8 @@ export default function EditScreen() {
   previewModeRef.current = previewMode;
   const isPlayingRef = useRef(false);
   isPlayingRef.current = isPlaying;
+  // When the playhead last moved on purpose (a seek, an edit, a replay): a jump right after one is expected.
+  const lastJumpOkAtRef = useRef(0);
   useEffect(() => {
     if (isPlaying) setPlayEnded(false);
   }, [isPlaying]);
@@ -1742,6 +1745,7 @@ export default function EditScreen() {
 
   // ── Seek ──────────────────────────────────────────────────────────────────
   const handleSeek = useCallback((targetMs: number) => {
+    lastJumpOkAtRef.current = Date.now();
     setPlayEnded(false);
     // the parked second player is for the old position: it is parked again for the new one
     geStandbyRef.current = null;
@@ -1839,6 +1843,7 @@ export default function EditScreen() {
 
   // Replay: the whole edit from 0, playing.
   const handleReplay = useCallback(() => {
+    lastJumpOkAtRef.current = Date.now();
     setPlayEnded(false);
     if (previewModeRef.current) {
       playerR.currentTime = 0;
@@ -2038,9 +2043,21 @@ export default function EditScreen() {
     }
     let raf = 0;
     let alive = true;
+    // The piece table always matches the clips the bookkeeping uses (clipsRef changes at once on an edit; the memoized
+    // table only at the next render, and a frame in between used a mismatched pair: a jump to the wrong piece).
+    let segsOf: DraftClip[] | null = null;
+    let segsNow: ReturnType<typeof buildSegments> = [];
+    const currentSegs = () => {
+      if (segsOf !== clipsRef.current) {
+        segsOf = clipsRef.current;
+        segsNow = buildSegments(segsOf);
+        virtualSegsRef.current = segsNow;
+      }
+      return segsNow;
+    };
     // The bookkeeping of the playback follows the piece that is playing now.
     const applyActive = (index: number) => {
-      const seg = virtualSegsRef.current[index];
+      const seg = currentSegs()[index];
       const clip = seg ? clipsRef.current[seg.index] : undefined;
       if (!seg || !clip) return;
       activeIndexRef.current = seg.index;
@@ -2052,7 +2069,7 @@ export default function EditScreen() {
       setActiveIndex(seg.index);
     };
     const frame = () => {
-      const segs = virtualSegsRef.current;
+      const segs = currentSegs();
       if (segs.length < 2 || isIsolatedRef.current || commitInFlightRef.current) return;
       const aSlot = activeSlotRef.current;
       const A = aSlot === 0 ? playerA : playerB;
@@ -2164,6 +2181,13 @@ export default function EditScreen() {
       geOnRef.current = false;
       geStandbyRef.current = null;
       geHeldSince.current = null;
+      // the hidden player may be running (started for the next cut): it must not keep playing under the active one
+      try {
+        (activeSlotRef.current === 0 ? playerB : playerA).pause();
+        (activeSlotRef.current === 0 ? playerB : playerA).muted = true;
+      } catch {
+        // released on unmount
+      }
     };
   }, [gaplessOn, playerA, playerB, slotA, slotB, stopAtEnd]);
 
@@ -2208,6 +2232,61 @@ export default function EditScreen() {
   const virtualSegs = useMemo(() => buildSegments(clips), [clips]);
   const virtualSegsRef = useRef(virtualSegs);
   virtualSegsRef.current = virtualSegs;
+  // The piece table of the clips the playback bookkeeping uses right now (clipsRef), not of the last render.
+  const liveSegsRef = useRef<{ of: DraftClip[] | null; segs: ReturnType<typeof buildSegments> }>({ of: null, segs: [] });
+  const liveSegs = useCallback(() => {
+    const c = liveSegsRef.current;
+    if (c.of !== clipsRef.current) {
+      c.of = clipsRef.current;
+      c.segs = buildSegments(c.of);
+    }
+    return c.segs;
+  }, []);
+  // Evidence for the "cursor jumps back" glitch: an unexpected backwards jump while playing on Cuts is reported with
+  // the state of both players (a few per session).
+  const jumpPrevRef = useRef(0);
+  const jumpReportsRef = useRef(0);
+  useEffect(() => {
+    const prev = jumpPrevRef.current;
+    jumpPrevRef.current = positionMs;
+    if (step !== "cuts" || jumpReportsRef.current >= JUMP_REPORTS_MAX) return;
+    if (!isUnexpectedJump({ prevMs: prev, nextMs: positionMs, playing: isPlayingRef.current, sinceOkMs: Date.now() - lastJumpOkAtRef.current, totalMs: totalDurationMs })) return;
+    jumpReportsRef.current += 1;
+    let aMs = -1;
+    let bMs = -1;
+    let aPlaying = false;
+    let bPlaying = false;
+    try {
+      aMs = Math.round(playerA.currentTime * 1000);
+      bMs = Math.round(playerB.currentTime * 1000);
+      aPlaying = playerA.playing;
+      bPlaying = playerB.playing;
+    } catch {
+      // released
+    }
+    const segs = liveSegs();
+    void recordMetric("playheadJump", {
+      fromMs: Math.round(prev),
+      toMs: Math.round(positionMs),
+      totalMs: Math.round(totalDurationMs),
+      activeSlot: activeSlotRef.current,
+      gapless: geOnRef.current,
+      clipMode: clipModeRef.current,
+      isolated: isIsolatedRef.current,
+      preview: previewModeRef.current,
+      activeIndex: activeIndexRef.current,
+      segOffset: Math.round(segmentOffsetRef.current),
+      trimStart: Math.round(trimStartRef.current),
+      aMs,
+      bMs,
+      aPlaying,
+      bPlaying,
+      standby: geStandbyRef.current ? `${geStandbyRef.current.index}@${Math.round(geStandbyRef.current.prepMs)}${geStandbyRef.current.playing ? "p" : ""}` : "none",
+      pieces: segs.map((g) => `${Math.round(g.srcStartMs)}-${Math.round(g.srcEndMs)}`).join(","),
+      selected: selectedClipIdRef.current ? 1 : 0,
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [positionMs]);
   useEffect(() => {
     if (!virtualActive) return;
     let raf = 0;
@@ -2217,7 +2296,7 @@ export default function EditScreen() {
       try {
         const p = videoRef.current;
         if (p && !isAdvancingRef.current && !trimEndHandledRef.current && !safeSeekActiveRef.current && !isIsolatedRef.current && !commitInFlightRef.current) {
-          const r = playbackTick({ segs: virtualSegsRef.current, activeIndex: activeIndexRef.current, sourceMs: p.currentTime * 1000 });
+          const r = playbackTick({ segs: liveSegs(), activeIndex: activeIndexRef.current, sourceMs: p.currentTime * 1000 });
           if (r.kind === "advance" || r.kind === "end") {
             trimEndHandledRef.current = true;
             advanceToNextClip();
@@ -2654,6 +2733,7 @@ export default function EditScreen() {
 
   // ── Undo / Redo handlers ─────────────────────────────────────────────
   const handleUndo = useCallback(() => {
+    lastJumpOkAtRef.current = Date.now();
     const raw = undo();
     if (!raw) return;
     const snapshot = withMergedSource(raw);
@@ -2756,6 +2836,7 @@ export default function EditScreen() {
 
   // Swap the whole clip list (same playback reset as undo/redo, text untouched).
   const replaceClips = useCallback((requested: DraftClip[]) => {
+    lastJumpOkAtRef.current = Date.now();
     // A merged project plays the merged file only: a clip of a pre-merge segment never reaches the player.
     const { clips: enforced, dropped } = enforceMergedSource(
       requested,
@@ -3174,6 +3255,20 @@ export default function EditScreen() {
     return segmentOffsetRef.current + Math.min(effectiveDurationMs(c), Math.max(0, src - trimStartRef.current));
   }, []);
 
+  // The hidden (standby) player is parked for the OLD edit list: after an edit it is paused, muted and forgotten, so it
+  // can never be shown or heard at a spot that was cut or moved. The scheduler parks it again for the new list.
+  const parkStandbyPlayer = useCallback(() => {
+    geStandbyRef.current = null;
+    geHeldSince.current = null;
+    try {
+      const standby = activeSlotRef.current === 0 ? playerB : playerA;
+      standby.pause();
+      standby.muted = true;
+    } catch {
+      // a released player has nothing to stop
+    }
+  }, [playerA, playerB]);
+
   // An edit on the Cuts screen without stopping anything: the clips become the new edit list, the bookkeeping of the
   // playback follows, and the one player (which plays the source file) is moved only if its moment was cut out.
   const softReplaceClips = useCallback((next: DraftClip[], positionMs: number) => {
@@ -3181,6 +3276,8 @@ export default function EditScreen() {
     const seg = segs[segmentAtEdited(segs, positionMs)];
     if (!seg) return false;
     const clip = next[seg.index]!;
+    parkStandbyPlayer();
+    lastJumpOkAtRef.current = Date.now();
     // A selected clip stays selected through the edit: it becomes the new clip that overlaps it most (trimming its edge
     // changes its range, a split leaves the half under the playhead). Without one, the selection ends.
     const before = clipsRef.current.find((c) => c.id === selectedClipIdRef.current);
@@ -3188,6 +3285,10 @@ export default function EditScreen() {
     const wantedSource = seg.srcStartMs + Math.min(seg.outEndMs - seg.outStartMs, Math.max(0, positionMs - seg.outStartMs));
     const successor = before && clipModeRef.current ? selectionSuccessor(range(before), next.map(range), wantedSource) : -1;
     clipsRef.current = next;
+    // The two-player loop reads the piece table every frame: it must switch to the new edit list in the same instant as
+    // the bookkeeping below. Before, it kept the OLD table until the next render while the index and trim were already
+    // the new ones, and in those frames it jumped to the wrong piece (another part of the video, the cursor jumping).
+    virtualSegsRef.current = segs;
     activeIndexRef.current = seg.index;
     selectedClipIdxRef.current = successor >= 0 ? successor : -1;
     isIsolatedRef.current = successor >= 0;
@@ -3212,7 +3313,7 @@ export default function EditScreen() {
     setPositionMs(positionMs);
     setSelectedClipId(successor >= 0 ? next[successor]!.id : null);
     return true;
-  }, []);
+  }, [parkStandbyPlayer]);
 
   // Show a new decision state: render again from the model and keep the playhead on
   // the same footage (output time -> source time -> new output time), never back at 0.
