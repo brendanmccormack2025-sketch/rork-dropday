@@ -18,7 +18,7 @@ ok("dragging a right trim handle previews the frame at the new end", /if \(sl\.c
 ok("dragging a seam previews the frame there", /scrub\(drag\.clampedMs, cfg\.sourceUri\);/.test(tl));
 ok("letting go ends the preview (all four release paths)", (tl.match(/scrub\(null\);\n\s+onTrimReleaseRef\.current\?\.\(\);/g) ?? []).length === 4);
 ok("previews are throttled (~30 a second)", /now - lastScrubAtRef\.current < 33/.test(tl));
-ok("both simple timelines are wired to the preview player", (edit.match(/onScrub=\{handleEdgePreview\}/g) ?? []).length === 2);
+ok("the one simple timeline is wired to the preview player", (edit.match(/onScrub=\{handleEdgePreview\}/g) ?? []).length === 1);
 ok("the preview player can show any clip's file", /const uri = sourceUri \?\? editStateRef\.current\?\.state\.sourceUri;/.test(edit));
 ok("tapping a clip jumps to its start and plays it", /for \(let i = 0; i < idx; i\+\+\) start \+= effectiveDurationMs\(clips\[i\]!\);\n\s+handleSeek\(start\);\n\s+setTimeout\(\(\) => setIsPlaying\(true\), 66\);/.test(edit));
 ok("tapping a piece on the precision timeline always plays it", /\/\/ A tapped piece plays \(and loops\) at once, whether the video was playing or paused\.\n\s+setTimeout\(\(\) => setIsPlaying\(true\), 60\);/.test(edit));

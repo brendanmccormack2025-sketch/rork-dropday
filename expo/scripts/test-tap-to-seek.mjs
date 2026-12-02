@@ -18,6 +18,7 @@ const tl = readFileSync(new URL("../components/TimelineEditor.tsx", import.meta.
 assert.equal((tl.match(/tapMsInClip\(/g) ?? []).length, 2, "both tap paths pass the exact moment");
 
 const choice = readFileSync(new URL("../app/edit-choice.tsx", import.meta.url), "utf8");
-assert.match(choice, /paddingTop: insets\.top/, "the back button sits below the status bar");
-assert.ok(!/Sparkles|Film|SlidersHorizontal|optionIcon/.test(choice), "no icon circles");
+assert.match(choice, /paddingTop: insets\.top \+ 8/, "the back button sits below the status bar");
+assert.ok(!/titleAccent/.test(choice), "no red question mark in the title");
+assert.ok(/ICONS\[o\.mode\]/.test(choice), "the option symbols and red outlines stay");
 console.log("tap-to-seek: all checks passed");

@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Switch, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useFocusEffect, useLocalSearchParams, useNavigation, useRouter } from "expo-router";
-import { Check, ChevronLeft } from "lucide-react-native";
+import { Check, ChevronLeft, Film, SlidersHorizontal, Sparkles } from "lucide-react-native";
 
 import CaptionsExplainer from "@/components/CaptionsExplainer";
 import UiText from "@/components/UiText";
@@ -21,6 +21,8 @@ import {
   type EditMode,
 } from "@/lib/editChoice";
 import { needsSpeechPrimer, primeSpeechPermission, skipSpeechPrimer } from "@/lib/speechPermission";
+
+const ICONS: Record<EditMode, typeof Film> = { original: Film, auto: Sparkles, custom: SlidersHorizontal };
 
 /**
  * Between picking / recording a video and the editor: how should it be edited? Nothing runs on the video here; the
@@ -114,38 +116,42 @@ export default function EditChoiceScreen() {
         : "Choose an option";
 
   return (
-    <View style={[styles.root, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
-      <View style={styles.header}>
-        <Pressable onPress={back} style={styles.backBtn} hitSlop={12} accessibilityRole="button" accessibilityLabel="Back">
-          <ChevronLeft color={theme.text} size={26} strokeWidth={2.2} />
-        </Pressable>
-      </View>
-      <ScrollView contentContainerStyle={styles.content}>
-        <UiText weight={800} style={styles.title}>
-          How should we edit?
-        </UiText>
-        <UiText style={styles.subtitle}>Your original is always kept. You can come back and change this.</UiText>
+    <View style={[styles.root, { paddingTop: insets.top + 8, paddingBottom: insets.bottom }]}>
+      <View style={{ flex: 1 }}>
+        <View style={styles.header}>
+          <Pressable onPress={back} style={styles.iconBtn} hitSlop={12} accessibilityRole="button" accessibilityLabel="Back">
+            <ChevronLeft color={theme.text} size={22} strokeWidth={2.5} />
+          </Pressable>
+        </View>
+        <ScrollView contentContainerStyle={styles.content}>
+          <UiText weight={800} style={styles.title} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
+            How should we edit?
+          </UiText>
+          <UiText style={styles.subtitle}>Nothing changes until you choose. Your original video is always kept, so you can come back and choose again.</UiText>
 
-        <View style={styles.list}>
           {EDIT_OPTIONS.map((o) => {
+            const Icon = ICONS[o.mode];
             const selected = mode === o.mode;
             return (
               <View key={o.mode} style={[styles.option, selected && styles.optionSelected]}>
                 <Pressable
                   onPress={() => !busy && setMode(o.mode)}
-                  style={({ pressed }) => [styles.optionHead, pressed && { opacity: 0.7 }]}
+                  style={styles.optionHead}
                   accessibilityRole="radio"
                   accessibilityState={{ selected, disabled: busy }}
                   accessibilityLabel={o.title}
                   accessibilityHint={o.body}
                 >
+                  <View style={[styles.optionIcon, selected && styles.optionIconSelected]}>
+                    <Icon color={selected ? "#fff" : theme.accent} size={22} />
+                  </View>
                   <View style={styles.optionCopy}>
                     <UiText weight={700} style={styles.optionTitle}>
                       {o.title}
                     </UiText>
                     <UiText style={styles.optionBody}>{o.body}</UiText>
                   </View>
-                  <View style={[styles.radio, selected && styles.radioOn]}>{selected ? <Check color="#fff" size={13} strokeWidth={3} /> : null}</View>
+                  <View style={[styles.radio, selected && styles.radioOn]}>{selected ? <Check color="#fff" size={14} strokeWidth={3} /> : null}</View>
                 </Pressable>
                 {o.mode === "custom" && selected ? (
                   <View style={styles.features}>
@@ -174,19 +180,19 @@ export default function EditChoiceScreen() {
               </View>
             );
           })}
+          <UiText style={styles.footnote}>Edits happen on your phone. Nothing is uploaded until you post.</UiText>
+        </ScrollView>
+        <View style={styles.footer}>
+          <Pressable
+            onPress={() => void onContinue()}
+            disabled={!mode || busy}
+            style={({ pressed }) => [styles.cta, (!mode || busy) && styles.ctaDisabled, pressed && { opacity: 0.85 }]}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: !mode || busy, busy }}
+          >
+            {busy ? <ActivityIndicator color="#fff" /> : <UiText weight={800} style={styles.ctaText}>{continueLabel}</UiText>}
+          </Pressable>
         </View>
-        <UiText style={styles.footnote}>Edits happen on your phone. Nothing is uploaded until you post.</UiText>
-      </ScrollView>
-      <View style={styles.footer}>
-        <Pressable
-          onPress={() => void onContinue()}
-          disabled={!mode || busy}
-          style={({ pressed }) => [styles.cta, (!mode || busy) && styles.ctaDisabled, pressed && { opacity: 0.85 }]}
-          accessibilityRole="button"
-          accessibilityState={{ disabled: !mode || busy, busy }}
-        >
-          {busy ? <ActivityIndicator color="#fff" /> : <UiText weight={700} style={styles.ctaText}>{continueLabel}</UiText>}
-        </Pressable>
       </View>
       <CaptionsExplainer visible={primerFor !== null} onContinue={() => void afterPrimer(true)} onNotNow={() => void afterPrimer(false)} />
     </View>
@@ -195,28 +201,29 @@ export default function EditChoiceScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: theme.bg },
-  header: { height: 52, flexDirection: "row", alignItems: "center", paddingHorizontal: 8 },
-  backBtn: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
-  content: { paddingHorizontal: 20, paddingTop: 4, paddingBottom: 24 },
-  title: { fontSize: 28, lineHeight: 34, letterSpacing: -0.6, color: theme.text },
-  subtitle: { fontSize: 15, lineHeight: 21, color: theme.textMuted, marginTop: 6, marginBottom: 24 },
-  list: { gap: 10 },
-  option: { backgroundColor: theme.card, borderRadius: 16, borderWidth: 1.5, borderColor: theme.border, overflow: "hidden" },
-  optionSelected: { borderColor: theme.text },
-  optionHead: { flexDirection: "row", alignItems: "center", gap: 16, paddingHorizontal: 18, paddingVertical: 16 },
-  optionCopy: { flex: 1, gap: 4 },
-  optionTitle: { fontSize: 16, color: theme.text },
-  optionBody: { fontSize: 14, lineHeight: 19, color: theme.textMuted },
-  radio: { width: 22, height: 22, borderRadius: 11, borderWidth: 1.5, borderColor: theme.border, alignItems: "center", justifyContent: "center" },
-  radioOn: { backgroundColor: theme.text, borderColor: theme.text },
-  features: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.border, marginHorizontal: 18, paddingVertical: 4 },
+  header: { flexDirection: "row", alignItems: "center", paddingHorizontal: 20, paddingTop: 4, paddingBottom: 12 },
+  iconBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: theme.card, borderWidth: 1, borderColor: theme.border, alignItems: "center", justifyContent: "center" },
+  content: { paddingHorizontal: 20, paddingBottom: 24, gap: 12 },
+  title: { fontSize: 30, lineHeight: 36, letterSpacing: -0.8, color: theme.text, marginTop: 4 },
+  subtitle: { fontSize: 15, lineHeight: 21, color: theme.textMuted, marginBottom: 8 },
+  option: { backgroundColor: theme.card, borderRadius: 22, borderWidth: 2, borderColor: "transparent", overflow: "hidden", shadowColor: "#000", shadowOpacity: 0.06, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 2 },
+  optionSelected: { borderColor: theme.accent, backgroundColor: "#FFF7F5" },
+  optionHead: { flexDirection: "row", alignItems: "center", gap: 14, padding: 16, minHeight: 80 },
+  optionIcon: { width: 48, height: 48, borderRadius: 24, backgroundColor: "rgba(232,41,28,0.1)", alignItems: "center", justifyContent: "center" },
+  optionIconSelected: { backgroundColor: theme.accent },
+  optionCopy: { flex: 1, gap: 3 },
+  optionTitle: { fontSize: 17, color: theme.text },
+  optionBody: { fontSize: 13, lineHeight: 18, color: theme.textMuted },
+  radio: { width: 24, height: 24, borderRadius: 12, borderWidth: 2, borderColor: theme.border, alignItems: "center", justifyContent: "center" },
+  radioOn: { backgroundColor: theme.accent, borderColor: theme.accent },
+  features: { marginHorizontal: 16, marginBottom: 12, borderRadius: 16, backgroundColor: theme.card, paddingHorizontal: 14, paddingVertical: 2 },
   feature: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12 },
   featureTitle: { fontSize: 15, color: theme.text },
   featureBody: { fontSize: 13, lineHeight: 18, color: theme.textMuted },
   featureNote: { fontSize: 13, color: theme.textDim, paddingBottom: 10 },
-  footnote: { fontSize: 12, color: theme.textDim, textAlign: "center", marginTop: 20 },
+  footnote: { fontSize: 12, color: theme.textDim, textAlign: "center", marginTop: 4 },
   footer: { paddingHorizontal: 20, paddingTop: 8, paddingBottom: 8 },
-  cta: { backgroundColor: theme.accent, borderRadius: 14, minHeight: 54, alignItems: "center", justifyContent: "center" },
-  ctaDisabled: { opacity: 0.35 },
+  cta: { backgroundColor: theme.accent, borderRadius: 28, minHeight: 54, alignItems: "center", justifyContent: "center" },
+  ctaDisabled: { opacity: 0.4 },
   ctaText: { color: "#fff", fontSize: 16 },
 });

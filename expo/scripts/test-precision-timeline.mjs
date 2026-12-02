@@ -323,7 +323,7 @@ const TOTAL = 60_000;    // a one-minute video
   ok("tapping empty space ends both the edge selection and the clip selection", /if \(l\.selectedClipId\) l\.onDeselectAndPreview\?\.\(\);/.test(comp));
   ok("the pure helpers are plain functions (no worklet directive anywhere)", !/"worklet"/.test(read("../lib/autoEdit/timelineView.ts") + read("../lib/autoEdit/edgeSnap.ts")));
   ok("haptics are called from JS only", !/"worklet"/.test(code) && /function haptic\(/.test(code));
-  ok("Cuts screen: edit.tsx shows the guarded precision timeline for the automatic edit's seams and the old timeline otherwise", /<GuardedTimeline/.test(edit) && /\{isVideo && timelineSeams && \(/.test(edit) && /\{isVideo && !timelineSeams && \(/.test(edit));
+  ok("Cuts screen: one simple timeline for every video (AI edited or not), with the seams; the precision timeline component is kept but not shown", !/<GuardedTimeline/.test(edit) && /\{isVideo && \(\s*<TimelineEditor/.test(edit) && /seams=\{timelineSeams\}/.test(edit));
   ok("edit.tsx passes the transcript words, the frame rate and the edge preview", /words: \(captions\.words \?\? \[\]\)/.test(edit) && /frameRate: sourceFps/.test(edit) && /onEdgePreview: handleEdgePreview/.test(edit));
   ok("the edit goes through reshapeCutAtEdge with the optional gate", /reshapeCutAtEdge\(st, edge, newSourceMs, model\.durationMs, opts\?\.minDragMs\)/.test(edit) && /userEdit\(/.test(edit));
   ok("the frame rate comes from the player (JS only)", /videoTrack\?\.frameRate/.test(edit));
@@ -399,7 +399,7 @@ const TOTAL = 60_000;    // a one-minute video
   ok("a guarded error goes to onFatal (the owner switches to the previous timeline)", /live\.current\.onFatal\?\.\(e, where\)/.test(comp));
   ok("a waveform failure only drops the waveform", /setWave\(null\)/.test(comp));
   ok("breadcrumbs: mounted, waveform ready, first gesture, edge drag started, guard on, edge preview player", /precision timeline: mounted/.test(comp) && /precision timeline: waveform ready/.test(comp) && /precision timeline: first \$\{kind\}/.test(comp) && /precision timeline: edge drag started/.test(comp) && /precision timeline: guard on, mounting/.test(guarded) && /onBreadcrumb=\{recordBreadcrumb\}/.test(guarded) && /precision timeline: edge preview player loading/.test(edit));
-  ok("the fallback is the previous timeline, with the same props it had", /fallback=\{\s*<TimelineEditor/.test(edit) && /onReorderClips=\{handleReorderClips\}/.test(edit));
+  ok("the timeline keeps its props (reorder, markers, seams)", /onReorderClips=\{handleReorderClips\}/.test(edit) && /onMarkerPress=\{handleMarkerPress\}/.test(edit));
   ok("the frame rate and the edge preview player cannot throw into the screen", /Only reads: a player that does not answer/.test(edit) && /The frame preview is a nicety/.test(edit));
   ok("the waveform waits for the screen to settle, uses the cache first, and swallows failures", /setTimeout\(\(\) => \{\s*\(async \(\) => \{\s*try \{\s*let d = usable\(await analysis\.cachedLoudness/.test(comp) && /if \(!d && canAnalyze\)/.test(comp) && /canAnalyze: !autoEditRunning/.test(edit));
   // the cache lookup never starts an analysis

@@ -150,7 +150,7 @@ const base = () => newEditState("file:///a.mov", [makeDecision("silenceCut", 800
   ok("the toolbar offers Split, Delete and Restore; the inline bar Cut this silence", /label="Split"/.test(src) && /label="Delete"/.test(src) && /"Restore"/.test(src) && /Cut this silence \(/.test(src));
   ok("no worklet functions or UI-thread callbacks were added", !/['"]worklet['"]|useAnimatedReaction|useFrameCallback|runOnUI|useDerivedValue/.test(src));
   const edit = read("../app/edit.tsx");
-  ok("the screen cuts through the reversible edit (userEdit) and shows no sheet for a chip", /handleCutRange[\s\S]{0,700}userEdit\(\(\) => plan\.next\)/.test(edit) && /onRestoreCut=\{handleRestoreCut\}/.test(edit));
+  ok("the screen cuts through the reversible edit (userEdit); a cut marker restores through the marker sheet", /handleCutRange[\s\S]{0,700}userEdit\(\(\) => plan\.next\)/.test(edit) && /userEdit\(\(s\) => undoThisCut\(s, m\)\)/.test(edit));
 }
 
 console.log(failed ? `\n${failed} FAILED` : "\nall passed");

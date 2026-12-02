@@ -5348,49 +5348,10 @@ export default function EditScreen() {
             </Pressable>
           </View>
         )}
-        {isVideo && timelineSeams && (
-          <GuardedTimeline
-            clips={clips}
-            totalDurationMs={totalDurationMs}
-            positionMs={displayPosition}
-            selectedClipId={selectedClipId}
-            onSeek={handleSeekAny}
-            onSelectClip={handleSelectPiece}
-            onDeselectAndPreview={handleClearSelection}
-            isPlaying={isPlaying}
-            getPositionMs={samplePlayheadMs}
-            onSplit={handleSplitAtPlayhead}
-            onDeleteSelected={handleDeleteSelected}
-            onActive={setPrecisionOn}
-            markers={timelineMarkers}
-            onMarkerPress={handleMarkerPress}
-            onRestoreCut={handleRestoreCut}
-            onReapplyCut={handleReapplyCut}
-            bands={protectionBands}
-            seams={timelineSeams}
-            fallback={
-              <TimelineEditor
-                clips={clips}
-                totalDurationMs={totalDurationMs}
-                positionMs={displayPosition}
-                activeClipIndex={activeIndex}
-                selectedClipId={selectedClipId}
-                onSeek={handleSeekAny}
-                onSelectClip={handleSelectClip}
-                onClipUpdate={handleClipUpdate}
-                onTrimRelease={handleTrimRelease}
-                onScrub={handleEdgePreview}
-                onDeselectAndPreview={() => handleDeselectAndPreview()}
-                onReorderClips={handleReorderClips}
-                markers={timelineMarkers}
-                onMarkerPress={handleMarkerPress}
-                bands={protectionBands}
-                seams={timelineSeams}
-              />
-            }
-          />
-        )}
-        {isVideo && !timelineSeams && (
+        {/* One Cuts screen for every video, AI edited or not: the simple timeline (tap = cursor there, red edges to trim)
+            with the Split / Delete / Undo toolbar. The AI's cuts show on it as markers (tap one to restore it) and its
+            seams can be dragged. The precision timeline (components/PrecisionTimeline.tsx) is kept but not shown. */}
+        {isVideo && (
           <TimelineEditor
             clips={clips}
             totalDurationMs={totalDurationMs}
@@ -5414,7 +5375,7 @@ export default function EditScreen() {
         {/* Simple Cuts toolbar (CapCut / TikTok style): three buttons, always visible, nothing to select first.
             Split cuts at the playhead, Delete removes the part under the playhead (or the selected one),
             Undo takes back the last change. Trimming: tap a part and drag its red edges. */}
-        {!(timelineSeams && precisionOn) && (
+        {(
         <View style={styles.toolbar}>
           <Pressable
             onPress={handleSplitNow}
