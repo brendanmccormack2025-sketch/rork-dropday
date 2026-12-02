@@ -659,7 +659,6 @@ function ReactionItem({
           {/* Double-tap to like zone */}
           <DoubleTapLikeZone
             onLike={() => setLike(true)}
-            onSingleTap={() => setIsPaused((v) => !v)}
           />
 
           {/* Buffering indicator */}

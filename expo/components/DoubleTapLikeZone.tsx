@@ -1,12 +1,10 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Animated, Easing, Platform, StyleSheet, View, type ViewStyle } from "react-native";
-import { Gesture, GestureDetector } from "react-native-gesture-handler";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { Animated, Easing, Platform, StyleSheet, View, type GestureResponderEvent, type ViewStyle } from "react-native";
+import { classifyTap, isSecondTap, type Tap } from "@/lib/doubleTap";
 import * as Haptics from "expo-haptics";
 import { Heart } from "lucide-react-native";
 import { theme } from "@/constants/theme";
 
-/** Longest gap between the two taps of a double tap (also how long a single tap waits before it pauses). */
-export const DOUBLE_TAP_MAX_DELAY_MS = 320;
 
 // ── Floating Heart ──────────────────────────────────────────────────────────
 
@@ -69,8 +67,6 @@ interface HeartInstance {
 interface DoubleTapLikeZoneProps {
   /** Called when a double-tap is detected — always likes, never unlikes. */
   onLike: () => void;
-  /** Called on single-tap (after the double-tap delay window expires). */
-  onSingleTap?: () => void;
   /** Optional children to render inside the zone (behind the hearts). */
   children?: React.ReactNode;
   /** Optional style to constrain the tap zone (e.g. exclude button areas). */
@@ -86,18 +82,16 @@ interface DoubleTapLikeZoneProps {
  */
 export default function DoubleTapLikeZone({
   onLike,
-  onSingleTap,
   children,
   style,
 }: DoubleTapLikeZoneProps) {
   const heartIdRef = useRef<number>(0);
   const [hearts, setHearts] = useState<HeartInstance[]>([]);
-  // Latest callbacks, so the gestures are built once and never go stale.
   const onLikeRef = useRef(onLike);
-  const onSingleTapRef = useRef(onSingleTap);
   onLikeRef.current = onLike;
-  onSingleTapRef.current = onSingleTap;
-  const hasSingleTap = !!onSingleTap;
+  // The touch in progress, and the last finished tap (both kept in refs: no re-render per touch).
+  const downRef = useRef<{ x: number; y: number; px: number; py: number; t: number } | null>(null);
+  const lastTapRef = useRef<Tap | null>(null);
 
   const removeHeart = useCallback((id: number) => {
     setHearts((prev) => prev.filter((h) => h.id !== id));
@@ -111,39 +105,55 @@ export default function DoubleTapLikeZone({
     onLikeRef.current();
   }, []);
 
-  // Native tap recognition (react-native-gesture-handler): the double tap is recognised on the second touch-down's
-  // release by iOS itself, never confused with a scroll, and the single tap (pause) only fires once a double tap
-  // has become impossible.
-  const gesture = useMemo(() => {
-    // Forgiving: a relaxed thumb's two taps land up to 40 pt apart and up to a third of a second apart.
-    const doubleTap = Gesture.Tap()
-      .numberOfTaps(2)
-      .maxDelay(DOUBLE_TAP_MAX_DELAY_MS)
-      .maxDistance(40)
-      .runOnJS(true)
-      .onEnd((e, success) => {
-        if (success) like(e.x, e.y);
-      });
-    // No single-tap action: the double tap fires the moment the second tap lands, nothing waits to tell them apart.
-    if (!hasSingleTap) return doubleTap;
-    const singleTap = Gesture.Tap()
-      .maxDistance(12)
-      .runOnJS(true)
-      .onEnd((_e, success) => {
-        if (success) onSingleTapRef.current?.();
-      });
-    return Gesture.Exclusive(doubleTap, singleTap);
-  }, [like, hasSingleTap]);
+  // Raw touches, not a gesture recogniser: iOS hands these over even while the feed is still settling after a swipe,
+  // when a recogniser (or a Pressable) loses the first tap to the scroll view stopping. A short touch that barely moved
+  // is a tap; two taps close in time and place are a like, fired the moment the second finger lifts.
+  const onTouchStart = useCallback((e: GestureResponderEvent) => {
+    if (e.nativeEvent.touches.length > 1) {
+      downRef.current = null; // a pinch or two fingers: never a like
+      return;
+    }
+    const n = e.nativeEvent;
+    downRef.current = { x: n.locationX, y: n.locationY, px: n.pageX, py: n.pageY, t: Date.now() };
+  }, []);
+
+  const onTouchEnd = useCallback(
+    (e: GestureResponderEvent) => {
+      const down = downRef.current;
+      downRef.current = null;
+      if (!down) return;
+      const n = e.nativeEvent;
+      const tap = classifyTap(down, { px: n.pageX, py: n.pageY, t: Date.now() });
+      if (!tap) {
+        lastTapRef.current = null; // a swipe or a hold resets the pair
+        return;
+      }
+      if (isSecondTap(lastTapRef.current, tap)) {
+        lastTapRef.current = null;
+        like(down.x, down.y);
+      } else {
+        lastTapRef.current = tap;
+      }
+    },
+    [like],
+  );
+
+  const onTouchCancel = useCallback(() => {
+    downRef.current = null;
+  }, []);
 
   return (
-    <GestureDetector gesture={gesture}>
-      <View style={[styles.zone, style]} collapsable={false}>
-        {children}
-        {hearts.map((h) => (
-          <FloatingHeart key={h.id} x={h.x} y={h.y} onDone={() => removeHeart(h.id)} />
-        ))}
-      </View>
-    </GestureDetector>
+    <View
+      style={[styles.zone, style]}
+      onTouchStart={onTouchStart}
+      onTouchEnd={onTouchEnd}
+      onTouchCancel={onTouchCancel}
+    >
+      {children}
+      {hearts.map((h) => (
+        <FloatingHeart key={h.id} x={h.x} y={h.y} onDone={() => removeHeart(h.id)} />
+      ))}
+    </View>
   );
 }
 

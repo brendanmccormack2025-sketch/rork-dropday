@@ -247,9 +247,10 @@ function CameraScreen({ onFailure }: { onFailure: (reason: string) => void }) {
   useEffect(() => {
     if (isCameraReady) void ensureRecordingAudio();
   }, [isCameraReady]);
-  // While the editor (or anything else) is on top, the camera is PAUSED (active={isFocused}: no capture session, no
-  // microphone) and the phone is back in playback mode, so the editor's video owns the audio. Before, the camera kept
-  // running underneath with its microphone and fought the editor's players for the audio session: playback froze.
+  // While the editor (or anything else) is on top, the camera's MICROPHONE is off (mute={!isFocused}) and the phone is
+  // back in playback mode, so the editor's video owns the audio. Before, the camera kept recording audio underneath and
+  // fought the editor's players for the audio session: playback froze. Only the microphone: turning the whole camera
+  // off and on (active) left a black preview.
   const isFocused = useIsFocused();
   useFocusEffect(
     useCallback(() => {
@@ -468,8 +469,7 @@ function CameraScreen({ onFailure }: { onFailure: (reason: string) => void }) {
           style={StyleSheet.absoluteFill}
           facing={facing}
           mode="video"
-          mute={false}
-          active={isFocused}
+          mute={!isFocused}
           enableTorch={flash === "torch"}
           zoom={zoom}
           mirror={facing === "front"}
