@@ -141,13 +141,13 @@ const CTX = { screen: "/edit", appVersion: "1.0.3", buildNumber: "39", updateId:
 // ── the toolbar ──
 {
   const src = readFileSync(new URL("../app/edit.tsx", import.meta.url), "utf8");
-  const a = src.indexOf("<View style={styles.toolbar}>\n          {/* Trim");
+  const a = src.indexOf("<View style={styles.toolbar}>\n          <Pressable\n            onPress={handleSplitNow}");
   const b = src.indexOf("<View style={[styles.bottomSection");
   const toolbar = src.slice(a, b);
   eq("the toolbar section exists", [a > 0, b > a], [true, true]);
-  eq("it has no Delete tool: no Delete label, no delete handler, no trash icon", [/>\s*Delete\s*</.test(toolbar.replace(/Delete line/g, "")), toolbar.includes("handleDeleteClip"), toolbar.includes("Trash2")], [false, false, false]);
+  eq("Delete is the simple at-the-playhead delete (the part under the playhead, or the selected one), not the old clip delete", [toolbar.includes("onPress={handleDeletePart}"), toolbar.includes("handleDeleteClip")], [true, false]);
   eq("nothing else in the editor still refers to the removed clip-delete handler", src.includes("handleDeleteClip"), false);
-  eq("the tools: Trim, Split on the Cuts screen; Text, Captions, Cuts in the full-screen editor (Style lives in the Captions panel and the caption bar)", [CUTS_TOOL_IDS, EDITOR_TOOL_IDS], [["trim", "split"], ["text", "captions", "cuts"]]);
+  eq("the tools: Split, Delete, Undo on the Cuts screen; Text, Captions, Cuts in the full-screen editor (Style lives in the Captions panel and the caption bar)", [CUTS_TOOL_IDS, EDITOR_TOOL_IDS], [["split", "delete", "undo"], ["text", "captions", "cuts"]]);
   eq("each tool fits the narrowest iPhone widths above the 44 pt target (375 and 320 pt)", [toolWidth(375, CUTS_TOOL_IDS.length, 8), toolWidth(320, CUTS_TOOL_IDS.length, 8)].map((w) => Math.round(w) >= MIN_TOOL_TARGET_PT), [true, true]);
   eq("the toolbar buttons share the width (flex), so nothing overflows", /toolBtn: \{[^}]*flex: 1/.test(src), true);
 }

@@ -96,8 +96,8 @@ const model = (st) => ({ state: st, durationMs: DURATION });
   ok("and only that cut", renderClipsOf(restored, DURATION).length === renderClipsOf(st, DURATION).length - 1);
   let h = pushEdit(emptyHistory(), st);
   eq("it is one undo step", undoEdit(h, restored).state, st);
-  ok("a selected part still shows Delete this part and a marker opens its sheet", /setMarkerSheet\(marker\);/.test(edit));
-  ok("a selected part shows Delete this part (the row keeps its space; hidden and untouchable with nothing selected)", /styles\.cutActionRow, !selectedClipId && styles\.cutActionRowHidden/.test(edit) && /pointerEvents=\{selectedClipId \? "auto" : "none"\}/.test(edit) && /accessibilityLabel="Delete this part"/.test(edit));
+  ok("a marker opens its sheet", /setMarkerSheet\(marker\);/.test(edit));
+  ok("the simple toolbar: Split, Delete and Undo always visible, no row appearing on select (the video never resizes)", /onPress=\{handleSplitNow\}/.test(edit) && /onPress=\{handleDeletePart\}/.test(edit) && !/cutActionRowHidden\]/.test(edit));
 }
 
 // ── Keep original ──

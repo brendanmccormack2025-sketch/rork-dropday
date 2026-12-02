@@ -176,6 +176,9 @@ import {
   type TextOverlay,
 } from "@/providers/PostsProvider";
 import TimelineEditor, { effectiveDurationMs } from "@/components/TimelineEditor";
+import { clipUnderPlayheadBy } from "@/lib/clipUnderPlayhead";
+
+const clipUnderPlayhead = (clips: readonly DraftClip[], atMs: number) => clipUnderPlayheadBy(clips, atMs, effectiveDurationMs);
 import GuardedTimeline from "@/components/GuardedTimeline";
 import { useUndoRedo } from "@/hooks/useUndoRedo";
 import TextOverlayEditor from "@/components/TextOverlayEditor";
@@ -3382,6 +3385,10 @@ export default function EditScreen() {
   );
   captionEditsHandlerRef.current = handleCaptionEdits;
 
+  // Undo on the simple Cuts toolbar: the last decision first (split, delete, edge drag), else a clip snapshot.
+  const cutsUndoDecisions = canUndoDecisions(historyRef.current);
+  const cutsUndoEnabled = cutsUndoDecisions || canUndo;
+
   const handleUndoDecisions = useCallback(() => {
     guardAction(() => {
       const model = editStateRef.current;
@@ -3505,12 +3512,14 @@ export default function EditScreen() {
   );
 
   // "Delete this part": a cut decision of the creator for that range (or, with manual edits, removing the part).
+  // Simple toolbar: Delete removes the selected part, or else the part under the playhead (no selecting needed).
   const handleDeletePart = useCallback(() => {
-    if (!selectedClipId) return;
+    const targetId = selectedClipId ?? clipUnderPlayhead(clips, positionMsRef.current)?.clip.id ?? null;
+    if (!targetId) return;
     const model = editStateRef.current;
     const plan = planDeletePart({
       clips,
-      clipId: selectedClipId,
+      clipId: targetId,
       model,
       matches: !!model && timelineMatchesState(clipsForUndoRef.current, model.state, model.durationMs),
     });
@@ -3554,6 +3563,34 @@ export default function EditScreen() {
     triggerHaptic(Haptics.ImpactFeedbackStyle.Medium);
     userEdit(() => next);
   }, [userEdit, samplePlayheadMs]);
+
+  // Simple toolbar Split: always available, cuts at the playhead. With the edit model it is a decision (instant);
+  // otherwise the clip under the playhead is split in two (nothing removed). Too close to an edge: a light tap, no-op.
+  const handleSplitNow = useCallback(() => {
+    if (editStateRef.current) {
+      handleSplitAtPlayhead();
+      return;
+    }
+    const at = positionMsRef.current;
+    const hit = clipUnderPlayhead(clipsRef.current, at);
+    if (!hit || hit.clip.type !== "video") return;
+    const offset = at - hit.startMs;
+    const eff = effectiveDurationMs(hit.clip);
+    if (offset < MIN_SPLIT_EDGE_MS || eff - offset < MIN_SPLIT_EDGE_MS) {
+      triggerHaptic(Haptics.ImpactFeedbackStyle.Light);
+      return;
+    }
+    pushSnapshot(clipsRef.current, textOverlays);
+    const trimStart = hit.clip.trimStartMs ?? 0;
+    const trimEnd = hit.clip.trimEndMs ?? hit.clip.durationMs ?? 0;
+    const sourceSplit = trimStart + offset;
+    const a: DraftClip = { ...hit.clip, id: newClipId(), trimStartMs: trimStart, trimEndMs: sourceSplit };
+    const b: DraftClip = { ...hit.clip, id: newClipId(), trimStartMs: sourceSplit, trimEndMs: trimEnd };
+    const cur = clipsRef.current;
+    triggerHaptic(Haptics.ImpactFeedbackStyle.Medium);
+    setSelectedClipId(null);
+    replaceClips([...cur.slice(0, hit.idx), a, b, ...cur.slice(hit.idx + 1)]);
+  }, [handleSplitAtPlayhead, pushSnapshot, replaceClips, textOverlays]);
 
   // Delete: the selected clip / piece is removed at once (a cut of the creator's own: Restore, undo and Reset work).
   const handleDeleteSelected = useCallback(() => {
@@ -5250,69 +5287,44 @@ export default function EditScreen() {
           />
         )}
 
-        {/* The row's space is always kept, so selecting a part never resizes the video above (it shrank and jumped);
-            with nothing selected the button is simply invisible and untouchable. */}
-        {clips.length > 0 && !(timelineSeams && precisionOn) && (
-          <View
-            style={[styles.cutActionRow, !selectedClipId && styles.cutActionRowHidden]}
-            pointerEvents={selectedClipId ? "auto" : "none"}
-            accessibilityElementsHidden={!selectedClipId}
-            importantForAccessibility={selectedClipId ? "auto" : "no-hide-descendants"}
-          >
-            <Pressable onPress={handleDeletePart} style={styles.deletePartBtn} accessibilityRole="button" accessibilityLabel="Delete this part">
-              <Trash2 size={18} color="#fff" strokeWidth={2.2} />
-              <UiText style={styles.cutActionText}>Delete this part</UiText>
-            </Pressable>
-          </View>
-        )}
+        {/* Simple Cuts toolbar (CapCut / TikTok style): three buttons, always visible, nothing to select first.
+            Split cuts at the playhead, Delete removes the part under the playhead (or the selected one),
+            Undo takes back the last change. Trimming: tap a part and drag its red edges. */}
         {!(timelineSeams && precisionOn) && (
         <View style={styles.toolbar}>
-          {/* Trim — video only */}
-          {isVideo && (
           <Pressable
-            onPress={handleTrim}
-            style={[
-              styles.toolBtn,
-              selectedClipId && styles.toolBtnActive,
-            ]}
+            onPress={handleSplitNow}
+            disabled={clips.length === 0}
+            style={({ pressed }) => [styles.toolBtn, pressed && { opacity: 0.6 }]}
+            accessibilityRole="button"
+            accessibilityLabel="Split"
+            hitSlop={8}
           >
-            <Scissors
-              size={18}
-              color={selectedClipId ? theme.accent : theme.text}
-            />
-            <UiText
-              style={[
-                styles.toolLabel,
-                selectedClipId && { color: theme.accent },
-              ]}
-            >
-              Trim
-            </UiText>
+            <Split size={20} color={theme.text} />
+            <UiText style={styles.toolLabel}>Split</UiText>
           </Pressable>
-          )}
-
-          {/* Split */}
           <Pressable
-            onPress={handleSplitClip}
-            disabled={!canSplit}
-            style={[styles.toolBtn, !canSplit && styles.toolBtnOff]}
+            onPress={handleDeletePart}
+            disabled={clips.length === 0}
+            style={({ pressed }) => [styles.toolBtn, pressed && { opacity: 0.6 }]}
+            accessibilityRole="button"
+            accessibilityLabel="Delete"
+            hitSlop={8}
           >
-            <Split
-              size={18}
-              color={
-                !canSplit ? theme.textDim : theme.text
-              }
-            />
-            <UiText
-              style={[
-                styles.toolLabel,
-                !canSplit && styles.toolLabelOff,
-              ]}
-            >
-              Split
-            </UiText>
+            <Trash2 size={20} color={theme.text} />
+            <UiText style={styles.toolLabel}>Delete</UiText>
           </Pressable>
-
+          <Pressable
+            onPress={cutsUndoDecisions ? handleUndoDecisions : handleUndo}
+            disabled={!cutsUndoEnabled}
+            style={({ pressed }) => [styles.toolBtn, !cutsUndoEnabled && styles.toolBtnOff, pressed && { opacity: 0.6 }]}
+            accessibilityRole="button"
+            accessibilityLabel="Undo"
+            hitSlop={8}
+          >
+            <Undo2 size={20} color={cutsUndoEnabled ? theme.text : theme.textDim} />
+            <UiText style={[styles.toolLabel, !cutsUndoEnabled && styles.toolLabelOff]}>Undo</UiText>
+          </Pressable>
         </View>
         )}
         <View style={[styles.bottomSection, { paddingBottom: insets.bottom + 8 }]}>

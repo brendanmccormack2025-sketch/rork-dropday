@@ -6,8 +6,8 @@
  */
 export type ToolbarMode = "main" | "caption";
 
-/** The Cuts screen's toolbar (the timeline's tools). There is no Delete tool (a clip is removed by trimming or cutting it). */
-export const CUTS_TOOL_IDS = ["trim", "split"] as const;
+/** The Cuts screen's simple toolbar: Split and Delete at the playhead, Undo (trimming = dragging a part's red edges). */
+export const CUTS_TOOL_IDS = ["split", "delete", "undo"] as const;
 
 /**
  * The slim tool column of the full-screen editor, top to bottom ("cuts" returns to the Cuts screen). Style is not here:
