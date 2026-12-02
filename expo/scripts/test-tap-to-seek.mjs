@@ -15,7 +15,7 @@ assert.equal(tapMsInClip(0, 300, 60, 30), 150, "a short clip drawn wider maps pr
 const edit = readFileSync(new URL("../app/edit.tsx", import.meta.url), "utf8");
 assert.match(edit, /if \(atMs !== undefined\) \{[\s\S]{0,200}setIsPlaying\(false\);[\s\S]{0,400}handleSeekAny\(atMs\);/, "tap: stop and put the cursor there");
 const tl = readFileSync(new URL("../components/TimelineEditor.tsx", import.meta.url), "utf8");
-assert.equal((tl.match(/tapMsInClip\(/g) ?? []).length, 2, "both tap paths pass the exact moment");
+assert.equal((tl.match(/tapMsInClip\(/g) ?? []).length, 3, "every tap path (clip, timeline, seam handle) passes the exact moment");
 
 const choice = readFileSync(new URL("../app/edit-choice.tsx", import.meta.url), "utf8");
 assert.match(choice, /paddingTop: insets\.top \+ 8/, "the back button sits below the status bar");

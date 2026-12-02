@@ -27,7 +27,10 @@ type SeamHandleProps = {
   onDragStart: (edge: SeamEdgeInfo) => void;
   onDragMove: (edge: SeamEdgeInfo, newSourceMs: number) => void;
   onDragEnd: (edge: SeamEdgeInfo, newSourceMs: number) => void;
-  onTap: (clipId: string) => void;
+  /** A tap: the clip under the finger and where (px from the seam, negative = left of it). */
+  onTap: (clipId: string, offsetPx: number) => void;
+  /** The selected clip: a touch anywhere on a seam of it grabs ITS edge (its red handle), never the neighbour's. */
+  preferClipId?: string | null;
 };
 
 /**
@@ -37,7 +40,7 @@ type SeamHandleProps = {
 export function SeamHandle(props: SeamHandleProps) {
   const ref = useRef(props);
   ref.current = props;
-  const gesture = useRef<{ edge: SeamEdgeInfo; startedAt: number; dragged: boolean } | null>(null);
+  const gesture = useRef<{ edge: SeamEdgeInfo; startedAt: number; dragged: boolean; offsetPx: number } | null>(null);
 
   const pan = useMemo(
     () =>
@@ -47,9 +50,19 @@ export function SeamHandle(props: SeamHandleProps) {
         onPanResponderTerminationRequest: () => false,
         onPanResponderGrant: (e) => {
           const { spec } = ref.current;
-          const edge = spec.prev && spec.next ? (e.nativeEvent.locationX < SEAM_HANDLE_W ? spec.prev : spec.next) : (spec.prev ?? spec.next);
+          const prefer = ref.current.preferClipId;
+          const leftHalf = e.nativeEvent.locationX < SEAM_HANDLE_W;
+          const edge =
+            prefer && spec.prev?.clipId === prefer
+              ? spec.prev
+              : prefer && spec.next?.clipId === prefer
+                ? spec.next
+                : spec.prev && spec.next
+                  ? (leftHalf ? spec.prev : spec.next)
+                  : (spec.prev ?? spec.next);
           if (!edge) return;
-          gesture.current = { edge, startedAt: Date.now(), dragged: false };
+          const offsetPx = e.nativeEvent.locationX - (spec.prev ? SEAM_HANDLE_W : 0);
+          gesture.current = { edge, startedAt: Date.now(), dragged: false, offsetPx };
         },
         onPanResponderMove: (_, gs) => {
           const g = gesture.current;
@@ -66,7 +79,7 @@ export function SeamHandle(props: SeamHandleProps) {
           gesture.current = null;
           if (!g) return;
           if (g.dragged) ref.current.onDragEnd(g.edge, g.edge.atMs + gs.dx * ref.current.msPerPx);
-          else if (Date.now() - g.startedAt <= TAP_MAX_MS) ref.current.onTap(g.edge.clipId);
+          else if (Date.now() - g.startedAt <= TAP_MAX_MS) ref.current.onTap(g.edge.clipId, g.offsetPx + gs.dx);
         },
         onPanResponderTerminate: (_, gs) => {
           const g = gesture.current;

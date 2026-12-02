@@ -3653,7 +3653,11 @@ export default function EditScreen() {
     }
     triggerHaptic(Haptics.ImpactFeedbackStyle.Medium);
     if (plan.kind === "user-cut") {
-      handleDeselectAndPreview();
+      // the selection ends; playing or paused stays as it was (a paused cursor stays paused, ready for the next edit)
+      selectedClipIdxRef.current = -1;
+      isIsolatedRef.current = false;
+      selectedClipIdRef.current = null;
+      setSelectedClipId(null);
       userEdit((st) => addManualCut(st, plan.range.startMs, plan.range.endMs));
     } else {
       pushSnapshot(clips, textOverlays);

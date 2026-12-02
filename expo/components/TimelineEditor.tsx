@@ -358,6 +358,17 @@ export default function TimelineEditor({
     setSeamDrag({ edge, drag });
     scrub(drag.clampedMs, cfg.sourceUri);
   }, []);
+  // A tap on a seam handle is a tap on the timeline at that spot: the cursor goes there and stops (same as a clip tap).
+  const handleSeamTap = useCallback((seamOutputMs: number, offsetPx: number, fallbackClipId: string) => {
+    if (Date.now() - lastPinchAtRef.current < 400) return;
+    const contentPx = EDGE_PAD + msToPx(seamOutputMs) + offsetPx;
+    const l = layoutsRef.current.find((x) => contentPx >= x.leftPx && contentPx <= x.leftPx + x.widthPx);
+    if (!l) {
+      onSelectClipRef.current(fallbackClipId);
+      return;
+    }
+    onSelectClipRef.current(l.clip.id, tapMsInClip(pxToMs(l.leftPx - EDGE_PAD), l.durationMs, l.widthPx, contentPx - l.leftPx));
+  }, []);
   const handleSeamEnd = useCallback((edge: SeamEdgeInfo, newMs: number) => {
     setSeamDrag(null);
     scrub(null);
@@ -1172,7 +1183,9 @@ export default function TimelineEditor({
       )}
 
       {/* ── Trim handles overlay (outside ScrollView) ── */}
-      {selectedLayout && selectedLayout.clip.type === "video" && !dragState && !seams && (
+      {/* With seams (an AI edit) the seam handles on top do the dragging; the red frame and handles still show which
+          part is selected, and a touch on either red handle grabs that part's edge (preferClipId). */}
+      {selectedLayout && selectedLayout.clip.type === "video" && !dragState && (
         <>
           {/* Red frame along the kept part, joining the two handles: what stays is obvious at a glance */}
           <View
@@ -1193,6 +1206,7 @@ export default function TimelineEditor({
               { left: trimLeftScreen },
               isTrimming === "left" && styles.trimHandleZoneActive,
             ]}
+            pointerEvents={seams ? "none" : "auto"}
             {...leftTrimPan.panHandlers}
           >
             <View style={styles.trimHandleBar}>
@@ -1208,6 +1222,7 @@ export default function TimelineEditor({
               { left: trimRightScreen },
               isTrimming === "right" && styles.trimHandleZoneActive,
             ]}
+            pointerEvents={seams ? "none" : "auto"}
             {...rightTrimPan.panHandlers}
           >
             <View style={styles.trimHandleBar}>
@@ -1235,7 +1250,8 @@ export default function TimelineEditor({
               onDragStart={handleSeamStart}
               onDragMove={handleSeamMove}
               onDragEnd={handleSeamEnd}
-              onTap={onSelectClip}
+              onTap={(clipId, offsetPx) => handleSeamTap(h.outputMs, offsetPx, clipId)}
+              preferClipId={selectedClipId}
             />
           );
         })}
