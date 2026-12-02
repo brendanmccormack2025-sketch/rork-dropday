@@ -40,6 +40,8 @@ import { useVideoStatusFeed, type VideoPlaybackStatus } from "@/hooks/useVideoSt
 import { documentDirectory, getInfoAsync, makeDirectoryAsync, copyAsync, deleteAsync, readDirectoryAsync } from "@/lib/fileSystemCompat";
 import { draftLeftovers, stagedCopiesToDelete } from "@/lib/storageCleanupCore";
 import { leaveAfterPost, type NavLike } from "@/lib/afterPostNav";
+import { STUCK_MS, WATCH_EVERY_MS, playbackWatchTicks } from "@/lib/playbackWatch";
+import { ensurePlaybackAudio } from "@/lib/audioSession";
 import { waitForFileReady } from "@/lib/waitForFileReady";
 import * as Haptics from "expo-haptics";
 import {
@@ -1874,6 +1876,85 @@ export default function EditScreen() {
   const geEligible = isVideo && geSameSource && !previewMode && !clipMode && (step === "cuts" || step === "edit") && !geFailed;
   const gaplessOn = geEligible && videoReady;
   const virtualActive = step === "cuts" && isPlaying && videoReady && !previewMode && clips.length > 1 && !gaplessOn && !clipMode;
+
+  // ── Playback watchdog (Cuts / edit): "playing" but the picture does not move ──
+  // If the play button says playing and the active player's time has not moved for STUCK_MS, log exactly what both
+  // players report, then try to unstick it: plain playback audio session + play() again. Logged once per try
+  // (playbackStuck / playbackRecovered), at most 3 tries per editor.
+  const stuckTriesRef = useRef(0);
+  // The editor plays video: make sure the phone is in plain playback when it opens and when the video is loaded (the
+  // camera underneath may have left it in record mode, where these players can stall).
+  useEffect(() => {
+    void ensurePlaybackAudio();
+  }, []);
+  useEffect(() => {
+    if (videoReady) void ensurePlaybackAudio();
+  }, [videoReady]);
+  useEffect(() => {
+    if (!isPlaying || (step !== "cuts" && step !== "edit")) return;
+    const ticks = playbackWatchTicks(STUCK_MS, WATCH_EVERY_MS);
+    let lastT = -1;
+    let still = 0;
+    const id = setInterval(() => {
+      const active = activeSlotRef.current === 0 ? playerA : playerB;
+      let t = -1;
+      try {
+        t = active.currentTime;
+      } catch {
+        return;
+      }
+      still = Math.abs(t - lastT) < 0.02 ? still + 1 : 0;
+      lastT = t;
+      if (still < ticks || stuckTriesRef.current >= 3) return;
+      still = 0;
+      stuckTriesRef.current += 1;
+      const snap = (p: VideoPlayer) => {
+        try {
+          return { status: p.status, playing: p.playing, t: Math.round(p.currentTime * 1000), dur: Math.round((p.duration || 0) * 1000), muted: p.muted };
+        } catch {
+          return null;
+        }
+      };
+      void recordClientError(new Error("editor playback stuck"), {
+        kind: "playbackStuck",
+        try: stuckTriesRef.current,
+        step,
+        activeSlot: activeSlotRef.current,
+        a: snap(playerA),
+        b: snap(playerB),
+        videoReady,
+        gaplessOn,
+        virtualActive,
+        clips: clips.length,
+        sameUri: new Set(clips.map((c) => c.uri)).size === 1,
+        previewMode,
+      });
+      void (async () => {
+        await ensurePlaybackAudio();
+        try {
+          active.play();
+        } catch {
+          // reported below
+        }
+        setTimeout(() => {
+          let after = -1;
+          try {
+            after = active.currentTime;
+          } catch {
+            // ignore
+          }
+          void recordClientError(new Error(after - t > 0.05 ? "editor playback recovered" : "editor playback still stuck"), {
+            kind: "playbackRecovered",
+            ok: after - t > 0.05,
+            try: stuckTriesRef.current,
+            fromMs: Math.round(t * 1000),
+            toMs: Math.round(after * 1000),
+          });
+        }, 1500);
+      })();
+    }, WATCH_EVERY_MS);
+    return () => clearInterval(id);
+  }, [isPlaying, step, playerA, playerB, videoReady, gaplessOn, virtualActive, clips, previewMode]);
 
   // ── Gapless playback: two players on the same source ──────────────────────
   // A plays piece N while B is parked at piece N+1's start; at the boundary they swap (opacity and mute only) and A is

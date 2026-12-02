@@ -35,6 +35,16 @@ export function restorePlaybackMode(): void {
   setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true }).catch(() => {});
 }
 
+/** Force plain playback (no recording), even if this module thinks it is already there: used to unstick a player. */
+export async function ensurePlaybackAudio(): Promise<void> {
+  recordingMode = false;
+  try {
+    await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true });
+  } catch {
+    // diagnostics follow
+  }
+}
+
 /** For tests. */
 export function isRecordingMode(): boolean {
   return recordingMode;
