@@ -1201,6 +1201,13 @@ export default function EditScreen() {
   useVideoStatusFeed(playerR, {
     onStatus: (s) => {
       if (!previewModeRef.current || !s.isLoaded) return;
+      // only ONE video plays: a live player started by anything while the rendered file plays is stopped at once
+      try {
+        if (playerA.playing) playerA.pause();
+        if (playerB.playing) playerB.pause();
+      } catch {
+        // released
+      }
       if (s.didJustFinish) {
         stopAtEnd();
         return;
@@ -1500,11 +1507,11 @@ export default function EditScreen() {
   // Per-slot dispatch: only the active slot runs the full playback logic; the
   // inactive slot just updates preload readiness.
   const onStatusSlot0 = useCallback(
-    (s: VideoPlaybackStatus) => { if (activeSlotRef.current === 0) onVideoStatus(s); },
+    (s: VideoPlaybackStatus) => { if (activeSlotRef.current === 0 && !previewModeRef.current) onVideoStatus(s); },
     [onVideoStatus],
   );
   const onStatusSlot1 = useCallback(
-    (s: VideoPlaybackStatus) => { if (activeSlotRef.current === 1) onVideoStatus(s); },
+    (s: VideoPlaybackStatus) => { if (activeSlotRef.current === 1 && !previewModeRef.current) onVideoStatus(s); },
     [onVideoStatus],
   );
 
@@ -1925,7 +1932,9 @@ export default function EditScreen() {
     if (videoReady) void ensurePlaybackAudio();
   }, [videoReady]);
   useEffect(() => {
-    if (!isPlaying || (step !== "cuts" && step !== "edit")) return;
+    // The rendered file plays on its own player: the live players are paused ON PURPOSE then, and restarting one
+    // played the source under the rendered file (two videos at once, the cursor fighting between them).
+    if (!isPlaying || previewMode || (step !== "cuts" && step !== "edit")) return;
     const ticks = playbackWatchTicks(STUCK_MS, WATCH_EVERY_MS);
     let lastT = -1;
     let still = 0;
@@ -2217,7 +2226,7 @@ export default function EditScreen() {
     const st = geStatsRef.current;
     geStatsRef.current = newSeamStats();
     const summary = seamSummary(st);
-    if (summary) void recordMetric("gaplessSummary", { ...summary, pieces: virtualSegsRef.current.length });
+    if (summary) void recordMetric("gaplessSummary", { ...summary, byReason: JSON.stringify(summary.byReason), pieces: virtualSegsRef.current.length });
   }, []);
   useEffect(() => {
     if (!isPlaying) flushSeamStats();

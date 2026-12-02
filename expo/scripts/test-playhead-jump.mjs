@@ -21,3 +21,7 @@ console.log("playhead-jump: all checks passed");
 assert.match(edit, /const frame = \(\) => \{\n      const segs = currentSegs\(\);/, "the two-player loop reads the piece table of the live clips");
 assert.match(edit, /virtualSegsRef\.current = segs;\n    activeIndexRef\.current = seg\.index;/, "an edit switches the piece table in the same instant");
 console.log("playhead-jump: live piece table checks passed");
+assert.match(edit, /if \(!isPlaying \|\| previewMode \|\| \(step !== "cuts" && step !== "edit"\)\) return;/, "the watchdog never restarts a live player while the rendered file plays");
+assert.match(edit, /activeSlotRef\.current === 0 && !previewModeRef\.current\) onVideoStatus/, "a live player never moves the cursor during the rendered preview");
+assert.match(edit, /if \(playerA\.playing\) playerA\.pause\(\);\n        if \(playerB\.playing\) playerB\.pause\(\);/, "only one video plays in the rendered preview");
+console.log("playhead-jump: one-video checks passed");
