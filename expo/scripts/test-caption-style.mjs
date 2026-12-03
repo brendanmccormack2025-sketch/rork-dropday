@@ -147,7 +147,7 @@ const ASPECT = 16 / 9;
   const noStyle = JSON.stringify(JSON.parse(toRenderJson({ version: 1, clips: [], overlays: captionLinesToEditOverlays(buildCaptionLines(lone, {}, keep)) })).overlays[0].styleSpec);
   const defStyle = JSON.stringify(JSON.parse(toRenderJson({ version: 1, clips: [], overlays: captionLinesToEditOverlays(buildCaptionLines(lone, {}, keep, defaultCaptionStyle()), defaultCaptionStyle()) })).overlays[0].styleSpec);
   eq("no style: the render spec is exactly the preset (yCenter 0.70, scale 1) with the 1 ms fades", noStyle, before);
-  eq("the DEFAULT style gives the identical render spec", defStyle, before);
+  eq("the DEFAULT style gives the identical render spec (black on a white box)", defStyle, before);
   eq("...and the same caption lines", JSON.stringify(buildCaptionLines(lone, {}, keep, defaultCaptionStyle())), JSON.stringify(buildCaptionLines(lone, {}, keep)));
   eq("a different scale or position changes the overlay JSON (so the render signature changes and re-renders)", JSON.stringify(captionLinesToEditOverlays(lines, style)) !== JSON.stringify(captionLinesToEditOverlays(lines, { ...style, yCenter: 0.5 })), true);
 }

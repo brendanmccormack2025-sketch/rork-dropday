@@ -92,7 +92,8 @@ export const CAPTION_STYLES: OverlayStylePreset[] = [
     id: "trial",
     label: "Tryal",
     spec: {
-      fontSize: 38, fontWeight: "heavy", color: "#FFFFFF", backgroundColor: "#000000",
+      // Dec 2026: black on a white box, the Reels / TikTok look (was white on black)
+      fontSize: 38, fontWeight: "heavy", color: "#000000", backgroundColor: "#FFFFFF",
       backgroundPadding: 18, cornerRadius: 11, yCenter: 0.72, maxWidth: 0.86,
       fadeInMs: 0, fadeOutMs: 0,
     },
