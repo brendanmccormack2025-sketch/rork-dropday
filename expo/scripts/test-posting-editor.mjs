@@ -33,7 +33,7 @@ const read = (p) => readFileSync(new URL(p, import.meta.url), "utf8");
   const modern = JSON.parse(toRenderJson(instr, { supportsTextBox: true }));
   const [cap, txt] = modern.overlays.map((o) => o.styleSpec);
   for (const [name, s] of [["caption", cap], ["text overlay", txt]]) {
-    eq(`1.0.4 ${name}: 0.5 em across, 0.3 em down, line height 1.25 em`, [s.backgroundPaddingX / s.fontSize, s.backgroundPaddingY / s.fontSize, s.lineHeight], [TEXT_PAD_X_EM, TEXT_PAD_Y_EM, TEXT_LINE_HEIGHT_EM]);
+    eq(`1.0.4 ${name}: 0.5 em across, 0.3 em down, line height 1.15 em`, [s.backgroundPaddingX / s.fontSize, s.backgroundPaddingY / s.fontSize, s.lineHeight], [TEXT_PAD_X_EM, TEXT_PAD_Y_EM, TEXT_LINE_HEIGHT_EM]);
   }
   eq("1.0.4: the legacy padding key stays, for the old renderer path", [cap.backgroundPadding, txt.backgroundPadding], [18, 20]);
   const { backgroundPaddingX, backgroundPaddingY, lineHeight, ...rest } = cap;

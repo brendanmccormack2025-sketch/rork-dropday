@@ -101,7 +101,7 @@ function ok(name, cond) { eq(name, !!cond, true); }
   eq("a long text wraps to several lines, a short emoji greeting at a modest size to one", [wrapLines(texts["a long text"], 26 * 1.56, 390 * 0.86 - 2 * 26 * 1.56 * 0.3).length > 2, wrapLines("Lease trouble 😳", 16 * 1.56, 390 * 0.86 - 2 * 16 * 1.56 * 0.3).length], [true, 1]);
   eq("multi-line text keeps its three lines", wrapLines(texts["multi-line text"], 20, 4000).length, 3);
   const l = textLayout(26, 250);
-  eq("cleaner style: radius 0.25 em, padding 0.6 em across / 0.35 em down, line height 1.25 em", [l.cornerRadius / l.fontSize, l.padX / l.fontSize, l.padY / l.fontSize, l.lineHeight / l.fontSize], [TEXT_RADIUS_EM, TEXT_PAD_X_EM, TEXT_PAD_Y_EM, TEXT_LINE_HEIGHT_EM]);
+  eq("cleaner style: radius 0.14 em, padding 0.3 em across / 0.06 em down, line height 1.15 em", [l.cornerRadius / l.fontSize, l.padX / l.fontSize, l.padY / l.fontSize, l.lineHeight / l.fontSize].map((x) => Math.round(x * 1000) / 1000), [TEXT_RADIUS_EM, TEXT_PAD_X_EM, TEXT_PAD_Y_EM, TEXT_LINE_HEIGHT_EM]);
   eq("the text box never exceeds 0.86 of the video width", textLayout(26, 400).maxWidth, 400 * TEXT_MAX_WIDTH);
   // On a tall phone the video is wider than the screen: text is sized from the whole video, as the render does.
   const crop = computeCoverCrop(390, 844, VIDEO_ASPECT);
@@ -121,7 +121,7 @@ function ok(name, cond) { eq(name, !!cond, true); }
   }
   const l = textLayout(26, 390);
   eq("two lines are two line heights plus the same padding", textBoxHeight("one\ntwo", l), 2 * l.lineHeight + 2 * l.padY);
-  ok("padding is wider across (0.42 em) than down (0.16 em), like captions (snug Reels / TikTok boxes)", near(l.padX / l.padY, 0.42 / 0.16));
+  ok("padding is wider across (0.3 em) than down (0.06 em), like captions (snug Reels / TikTok boxes)", near(l.padX / l.padY, 0.3 / 0.06));
   // New overlays start clear of the feed's logo and bell.
   const frameW = 195, frameH = 422;
   const z = safeZones(frameW, frameH, 390, 47);

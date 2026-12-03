@@ -8,9 +8,9 @@
  */
 
 /** Padding and corner proportions of text boxes (overlays and captions), in ems of the font size. */
-export const BG_PAD_X_EM = 0.42;   // Reels / TikTok: snug boxes (was 0.6 / 0.35 / 0.3)
-export const BG_PAD_Y_EM = 0.16;
-export const BG_RADIUS_EM = 0.2;
+export const BG_PAD_X_EM = 0.3;    // Reels: tight boxes that hug the text (was 0.42 / 0.16 / 0.2, before that 0.6 / 0.35 / 0.3)
+export const BG_PAD_Y_EM = 0.06;
+export const BG_RADIUS_EM = 0.14;
 
 export type LineBox = {
   /** Width of the line's text in px. */
