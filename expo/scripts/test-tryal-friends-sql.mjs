@@ -312,8 +312,7 @@ if (!BIN) {
         const lines = [];
         for (const f of FILES) { const r = psqlFile("t", join(sqlDir, f)); if (/ERROR/.test(r.stderr)) lines.push(f); }
         ok("(the re-run is the worst case: every file again, in apply-migrations order, errors and all)", true);
-        // the re-run includes migration-phone-auth.sql: the test accounts below are made without phones, as before
-        Q(`update public.phone_auth_config set require_phone_signup = false`);
+
         const def = q(`select pg_get_functiondef('public.chat_conversation_for(uuid)'::regprocedure)`);
         eq("after re-applying the release's files in apply-migrations order, chat_conversation_for is still the open one (not 'you can only message friends')", [def.includes("you can only message friends"), def.includes("chat_check_stranger")], [false, true]);
         eq("...and every function migration-tryal-friends.sql redefines is exactly its version again (nothing reverted)", defs(), before);
@@ -414,26 +413,27 @@ if (!BIN) {
         eq("one result per post", q(`select count(*) from public.trial_results where post_id='${P(70)}'`), "1");
       }
 
-      // ── 9. PHONE SIGN-UP (migration-phone-auth.sql, after rounds) ──
+      // ── 9. NO SMS (migration-phone-auth.sql, Dec 3: Sign in with Apple instead of phone-only sign-up) ──
       {
-        Q(`alter table auth.users add column if not exists phone text; alter table auth.users add column if not exists phone_confirmed_at timestamptz`);
         const ph = join(sqlDir, "migration-phone-auth.sql");
         const ph1 = psqlFile("t", ph), ph2 = psqlFile("t", ph);
         if (/ERROR/.test(ph1.stderr + ph2.stderr)) console.log((ph1.stderr + ph2.stderr).split("\n").filter((l) => /ERROR/.test(l)).slice(0, 8).join("\n"));
-        eq("the phone sign-up migration applies cleanly, and again (idempotent)", [/ERROR/.test(ph1.stderr), /ERROR/.test(ph2.stderr)], [false, false]);
-        Q(`update public.phone_auth_config set require_phone_signup = true`);
-        const NEWU = "dddddddd-0000-0000-0000-000000000001", NEWP = "dddddddd-0000-0000-0000-000000000002";
-        const tryInsert = (id, phone) => { const r = psql("t", `insert into auth.users (id, raw_user_meta_data, email, phone) values ('${id}','{}', ${phone ? "null" : `'x${id.slice(-1)}@mail.com'`}, ${phone ? `'${phone}'` : "null"})`); return !/ERROR/.test(r.stderr ?? ""); };
-        eq("a new account without a phone (email, Apple, Google) is refused", tryInsert(NEWU, null), false);
-        eq("a new account with a phone is made", tryInsert(NEWP, "14155550123"), true);
-        eq("no hash before the code is confirmed", q(`select count(*) from public.user_phone_hash where user_id='${NEWP}'`), "0");
+        eq("the phone file applies cleanly, and again (idempotent)", [/ERROR/.test(ph1.stderr), /ERROR/.test(ph2.stderr)], [false, false]);
+        eq("no phone requirement: the trigger is gone and the switch is off", [q(`select count(*) from pg_trigger where tgname = 'phone_auth_require'`), q(`select require_phone_signup from public.phone_auth_config`)], ["0", "f"]);
+        const APPLEU = "dddddddd-0000-0000-0000-000000000003", NEWP = "dddddddd-0000-0000-0000-000000000002";
+        const r = psql("t", `insert into auth.users (id, raw_user_meta_data, email) values ('${APPLEU}', '{}', 'abc123@privaterelay.appleid.com')`);
+        eq("a new account without a phone (Sign in with Apple, relay email) is made", /ERROR/.test(r.stderr), false);
+        eq("...with the placeholder username the app replaces", q(`select username like 'dropper_%' from public.profiles where id='${APPLEU}'`), "t");
+        eq("an Apple relay address is hashed like any email, and matches nobody (no one's contacts hold it)", q(`select count(*) from public.known_connections where '${APPLEU}' in (user_id, other_id)`), "0");
+        Q(`insert into auth.users (id, raw_user_meta_data, phone) values ('${NEWP}', '{"username":"phoneuser"}', '14155550123')`);
         Q(`update auth.users set phone_confirmed_at = now() where id='${NEWP}'`);
-        eq("confirming the code saves the verified number's hash", q(`select hash = public.trial_hash_phone('+14155550123') from public.user_phone_hash where user_id='${NEWP}'`), "t");
+        eq("a phone confirmed by Supabase (if Phone auth is ever on) becomes the matching number", q(`select hash = public.trial_hash_phone('+14155550123') from public.user_phone_hash where user_id='${NEWP}'`), "t");
         as(NEWP, `select public.set_my_phone('+19998887777')`);
-        eq("a typed number never replaces the verified one", q(`select hash = public.trial_hash_phone('+14155550123') from public.user_phone_hash where user_id='${NEWP}'`), "t");
-        Q(`update public.phone_auth_config set require_phone_signup = false`);
-        { const r = psql("t", `insert into auth.users (id, raw_user_meta_data, email) values ('${NEWU}', '{"username":"dashtest"}', 'dash@mail.com')`); if (/ERROR/.test(r.stderr)) console.log(r.stderr); eq("the rule can be turned off (test accounts in the dashboard)", /ERROR/.test(r.stderr), false); }
-        Q(`delete from auth.users where id in ('${NEWU}','${NEWP}')`);
+        eq("a typed number never replaces a confirmed one", q(`select hash = public.trial_hash_phone('+14155550123') from public.user_phone_hash where user_id='${NEWP}'`), "t");
+        as(APPLEU, `select public.set_my_phone('+14155550199')`);
+        eq("an Apple account's typed number (the optional step) is its matching number", q(`select hash = public.trial_hash_phone('+14155550199') from public.user_phone_hash where user_id='${APPLEU}'`), "t");
+        eq("apps are never sent to a verify step", as(APPLEU, `select public.phone_auth_required()`).out, "f");
+        Q(`delete from auth.users where id in ('${APPLEU}','${NEWP}')`);
       }
 
       ok("the new internals are not callable by apps", ["trial_is_supporter(gen_random_uuid(), gen_random_uuid())", "trial_supporter_creators(gen_random_uuid())", "trial_is_fan(gen_random_uuid(), gen_random_uuid())", "chat_check_stranger(gen_random_uuid(), gen_random_uuid())"].every((f) => !as(U(6), `select public.${f}`).ok));

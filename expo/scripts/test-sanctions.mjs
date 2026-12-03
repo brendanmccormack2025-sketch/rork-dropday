@@ -47,7 +47,7 @@ eq("Terms: zero tolerance for objectionable content AND abusive users, removal a
 eq("Terms: the rest is as it was (14 sections, section 4 renamed)", [TERMS_OF_USE.sections.length, TERMS_OF_USE.sections[3].heading, TERMS_OF_USE.sections[13].heading], [14, "4. Acceptable Use and Zero Tolerance", "14. Contact Us"]);
 eq("Privacy: contacts phone numbers AND emails (hashed, never names), people who know you never get your posts, messages, moderation records, Spotlight, failed vs unjudged posts", [/phone numbers and email addresses in your contacts \(not names\)/.test(privacy), /never get your posts in their feed/.test(privacy), /messages you send to friends/.test(privacy), /suspensions and bans/.test(privacy), /Spotlight, only if you say yes/.test(privacy), /too few people saw to be judged/.test(privacy), /not names or emails/.test(privacy)], [true, true, true, true, true, true, false]);
 const signup = read("../app/(auth)/sign-up.tsx");
-eq("sign-up: the acceptance text carries the zero-tolerance sentence next to the Terms and Privacy links, and the box is still required", [/Tryal has zero tolerance for objectionable content and abusive users\./.test(signup), /Terms of Use/.test(signup) && /Privacy Policy/.test(signup), /if \(!agreedToTerms\) return "Please agree/.test(signup)], [true, true, true]);
+eq("sign-up: the acceptance text carries the zero-tolerance sentence next to the Terms and Privacy links, and the box is still required", [/Tryal has zero tolerance for objectionable content and abusive users\./.test(signup), /Terms of Use/.test(signup) && /Privacy Policy/.test(signup), /disabled=\{!agreedToTerms/.test(signup)], [true, true, true]);
 
 console.log(failed ? `\n${failed} FAILED` : "\nall passed");
 process.exit(failed ? 1 : 0);

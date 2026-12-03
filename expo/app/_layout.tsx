@@ -41,7 +41,7 @@ import { useQuery } from "@tanstack/react-query";
 import { UserBlocksProvider } from "@/hooks/useUserBlocks";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { isContactsAvailable, isContactsEnabled, syncContactsIfDue } from "@/lib/contacts";
-import { needsPhoneVerification } from "@/lib/phoneAuth";
+import { needsUsername } from "@/lib/usernameStep";
 import { supabase } from "@/lib/supabase";
 import { redeemPendingInvite } from "@/lib/invite";
 import { setPerfScreen, startPerfWatch } from "@/lib/perfWatch";
@@ -121,27 +121,34 @@ function AuthGate({ children }: { children: React.ReactNode }) {
     void syncContactsIfDue(id);
     void redeemPendingInvite();   // an invite link opened before the account existed
     void registerForPush(id);     // ask once, then save this phone's Expo push token for the account
-    // PHONE SIGN-UP: an account without a verified number (made with an email before) verifies one first; no skip. Only once
-    // the server has phone sign-up on (phone_auth_required; without the migration nobody is stopped).
-    const user = session?.user;
-    void (async () => {
-      if (!needsPhoneVerification(user)) return false;
-      const r: { data: unknown; error: unknown } = await supabase.rpc("phone_auth_required").then((x: { data: unknown; error: unknown }) => x, () => ({ data: false, error: true }));
-      if (r.error || r.data !== true) return false;
-      router.replace("/verify-phone" as never);   // it goes on to the contacts step
-      return true;
-    })().then((gated) => {
-      if (gated) return;
-      contactsStep();
-    });
     const contactsStep = () => AsyncStorage.multiGet([phonePromptKey(id), contactsPromptKey(id)]).then(async ([[, phoneSeen], [, contactsSeen]]) => {
-      // the number was verified at sign-up: the old optional phone step is only for an account that somehow has none
-      void phoneSeen;
+      if (!phoneSeen) {
+        router.push("/onboarding-phone" as never); // it goes on to the contacts step
+        return;
+      }
       // accounts made before the contacts step existed: shown once, if contacts are not on yet
       if (!contactsSeen && isContactsAvailable() && !(await isContactsEnabled(id).catch(() => false))) {
         router.push("/onboarding-contacts" as never);
       }
     }, () => {});
+    // A new account from Sign in with Apple picks its username first (it has a placeholder); then the optional phone
+    // number step (typed, no SMS: it is what lets contacts recognise you) and the contacts step.
+    void (async () => {
+      const read = () =>
+        supabase.from("profiles").select("username").eq("id", id).maybeSingle()
+          .then((x: { data: { username?: string | null } | null }) => x, () => ({ data: null }));
+      let r: { data: { username?: string | null } | null } = await read();
+      // a brand-new account's profile row may still be being created: look once more
+      if (!r.data) {
+        await new Promise((res) => setTimeout(res, 1500));
+        r = await read();
+      }
+      if (r.data && needsUsername(r.data.username)) {
+        router.replace("/onboarding-username" as never);
+        return;
+      }
+      contactsStep();
+    })();
   }, [session?.user?.id, segments, router]);
 
   useEffect(() => {

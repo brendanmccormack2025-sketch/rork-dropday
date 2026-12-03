@@ -1,10 +1,10 @@
 import React, { useEffect, useState } from "react";
-import { ActivityIndicator, Alert, Pressable } from "react-native";
+import { ActivityIndicator, Alert, Linking, Pressable } from "react-native";
 
 import { SettingsScaffold, settingsStyles as s } from "@/components/SettingsScaffold";
 import UiText from "@/components/UiText";
 import { useAuth } from "@/providers/AuthProvider";
-import { enableContacts, isContactsAvailable, isContactsEnabled, removeContactsData } from "@/lib/contacts";
+import { chooseMoreContacts, contactsAccess, enableContacts, isContactsAvailable, isContactsEnabled, removeContactsData, type ContactsAccess } from "@/lib/contacts";
 import { CONTACTS_EXPLAINER_BODY, CONTACTS_EXPLAINER_TITLE } from "@/lib/privacyTexts";
 
 /** Settings → Contacts: explainer first, then the system prompt. Fully optional; "Remove my contacts data" undoes it. */
@@ -14,10 +14,13 @@ export default function ContactsScreen() {
   const [enabled, setEnabled] = useState(false);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
+  const [access, setAccess] = useState<ContactsAccess>("off");
 
   useEffect(() => {
-    if (user?.id) isContactsEnabled(user.id).then(setEnabled);
-  }, [user?.id]);
+    if (!user?.id) return;
+    isContactsEnabled(user.id).then(setEnabled);
+    contactsAccess(user.id).then(setAccess);
+  }, [user?.id, enabled]);
 
   if (!available) {
     return (
@@ -58,7 +61,34 @@ export default function ContactsScreen() {
       <UiText style={s.heading}>{CONTACTS_EXPLAINER_TITLE}</UiText>
       <UiText style={s.text}>{CONTACTS_EXPLAINER_BODY}</UiText>
       {msg ? <UiText style={s.ok}>{msg}</UiText> : null}
-      {!enabled ? (
+      {access === "all" ? <UiText style={s.text}>Tryal can check all your contacts.</UiText> : null}
+      {access === "limited" ? (
+        <>
+          <UiText style={s.text}>Tryal can only check the contacts you picked. People you didn't pick count as strangers.</UiText>
+          <Pressable
+            onPress={async () => {
+              if (!user?.id) return;
+              setBusy(true);
+              const ok = await chooseMoreContacts(user.id);
+              setBusy(false);
+              setMsg(ok ? "Updated. Those contacts are checked now." : null);
+            }}
+            disabled={busy}
+            style={[s.button, busy && { opacity: 0.5 }]}
+          >
+            <UiText style={s.buttonText}>Choose more contacts</UiText>
+          </Pressable>
+        </>
+      ) : null}
+      {access === "denied" ? (
+        <>
+          <UiText style={s.text}>Contacts access is off for Tryal in your iPhone's Settings. The contacts checked before still count.</UiText>
+          <Pressable onPress={() => void Linking.openSettings()} style={s.button}>
+            <UiText style={s.buttonText}>Open Settings</UiText>
+          </Pressable>
+        </>
+      ) : null}
+      {!enabled && access !== "denied" ? (
         <Pressable onPress={allow} disabled={busy} style={[s.button, busy && { opacity: 0.5 }]}>
           {busy ? <ActivityIndicator color="#fff" /> : <UiText style={s.buttonText}>Continue</UiText>}
         </Pressable>

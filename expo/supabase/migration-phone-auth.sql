@@ -1,5 +1,11 @@
--- PHONE SIGN-UP: a new account can only be made with a phone number verified by a text code (Supabase Phone auth with
--- Twilio Verify, set up in the dashboard). Run after migration-tryal-rounds.sql (last in MIGRATIONS_ORDER.txt). Idempotent.
+-- VERIFIED PHONE NUMBERS FOR MATCHING. Run after migration-tryal-rounds.sql (last in MIGRATIONS_ORDER.txt). Idempotent.
+--
+-- Dec 3 2026: phone-only sign-up (texted codes) was DROPPED to avoid SMS costs; Sign in with Apple is the main way in
+-- (no database rule). This file now only REMOVES the phone requirement (if an earlier version of it was run) and keeps
+-- the two harmless parts: a phone confirmed by Supabase (if Phone auth is ever turned on) becomes the matching number,
+-- and set_my_phone never replaces a confirmed number. phone_auth_required() is false, so no app shows the verify step.
+--
+-- (Earlier description, no longer in force:)
 --
 --  * The verified number IS the number used for contact matching: when Supabase confirms a phone (sign-up, sign-in, or an
 --    older account adding one), its hash is saved in user_phone_hash (trigger on auth.users). An app can no longer replace
@@ -12,9 +18,11 @@
 
 create table if not exists public.phone_auth_config (
   id boolean primary key default true check (id),
-  require_phone_signup boolean not null default true
+  require_phone_signup boolean not null default false
 );
 insert into public.phone_auth_config (id) values (true) on conflict (id) do nothing;
+alter table public.phone_auth_config alter column require_phone_signup set default false;
+update public.phone_auth_config set require_phone_signup = false;   -- no SMS: nobody is required to have a phone
 alter table public.phone_auth_config enable row level security;
 revoke all on public.phone_auth_config from anon, authenticated;
 
@@ -66,10 +74,8 @@ end;
 $$;
 revoke all on function public.phone_auth_require() from public, anon, authenticated;
 
+-- not attached any more (no phone requirement); the function stays for a possible return of Phone auth
 drop trigger if exists phone_auth_require on auth.users;
-create trigger phone_auth_require
-  before insert on auth.users
-  for each row execute function public.phone_auth_require();
 
 -- ── a typed number never replaces a verified one ──
 create or replace function public.set_my_phone(p_e164 text)

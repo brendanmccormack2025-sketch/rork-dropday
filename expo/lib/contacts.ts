@@ -13,7 +13,9 @@ import { regionFromLocale } from "@/lib/phone";
 
 type ContactsModule = {
   requestPermissionsAsync: () => Promise<{ granted: boolean }>;
-  getPermissionsAsync: () => Promise<{ granted: boolean }>;
+  getPermissionsAsync: () => Promise<{ granted: boolean; canAskAgain?: boolean; accessPrivileges?: "all" | "limited" | "none" }>;
+  /** iOS 18+: with limited access, lets the person add more contacts to what Tryal can see. */
+  presentAccessPickerAsync?: () => Promise<string[]>;
   getContactsAsync: (o: { fields: string[]; pageSize: number; pageOffset: number }) => Promise<{
     data: Array<{ id?: string; name?: string; phoneNumbers?: Array<{ number?: string; digits?: string }>; emails?: Array<{ email?: string }> }>;
     hasNextPage: boolean;
@@ -119,6 +121,39 @@ export async function isContactsEnabled(userId: string): Promise<boolean> {
 export type InviteContact = { id: string; name: string; number: string };
 
 /**
+ * What Tryal can read right now: every contact, only the ones the person picked (iOS limited access), none (refused in iOS
+ * Settings), or the person has not turned it on. If access is taken away later, the hashes already uploaded are KEPT: they
+ * are what keeps your posts away from the people you know ("Remove my contacts data" deletes them).
+ */
+export type ContactsAccess = "all" | "limited" | "denied" | "off" | "unavailable";
+
+export async function contactsAccess(userId: string): Promise<ContactsAccess> {
+  const mod = loadModule();
+  if (!mod) return "unavailable";
+  try {
+    const perm = await mod.getPermissionsAsync();
+    if (!perm.granted) return perm.canAskAgain === false || perm.accessPrivileges === "none" ? "denied" : "off";
+    if ((await AsyncStorage.getItem(enabledKey(userId))) !== "1") return "off";
+    return perm.accessPrivileges === "limited" ? "limited" : "all";
+  } catch {
+    return "unavailable";
+  }
+}
+
+/** Limited access: iOS's picker to add contacts, then the new set is checked at once. */
+export async function chooseMoreContacts(userId: string): Promise<boolean> {
+  const mod = loadModule();
+  if (!mod?.presentAccessPickerAsync) return false;
+  try {
+    await mod.presentAccessPickerAsync();
+    return await upload(userId, mod);
+  } catch {
+    return false;
+  }
+}
+
+
+/**
  * The names and numbers the "Invite" list shows: read on the phone when the person taps "Choose from contacts", kept in
  * memory only and never uploaded (this is not the contacts sync above). Asks the system for permission; a person who says no
  * still has the invite link and username search.
@@ -143,3 +178,4 @@ export async function listContactsToInvite(): Promise<{ status: "ok" | "denied" 
   out.sort((a, b) => a.name.localeCompare(b.name));
   return { status: "ok", contacts: out };
 }
+

@@ -18,15 +18,14 @@ import * as Linking from "expo-linking";
 import ScreenBackground from "@/components/ScreenBackground";
 import PrimaryButton from "@/components/PrimaryButton";
 import AuthField from "@/components/AuthField";
-import PhoneCodeForm from "@/components/PhoneCodeForm";
+import AppleSignInButton, { useAppleAvailable } from "@/components/AppleSignInButton";
 import { theme } from "@/constants/theme";
 import { useAuth } from "@/providers/AuthProvider";
 
 export default function SignInScreen() {
   const navigation = useNavigation();
-  const { signInWithEmail, sendPhoneCode, verifyPhoneCode } = useAuth();
-  // Phone is the way in; accounts made with an email before phone sign-up can still use it
-  const [useEmail, setUseEmail] = useState(false);
+  const { signInWithEmail, signInWithApple } = useAuth();
+  const appleAvailable = useAppleAvailable();
   const [email, setEmail] = useState<string>("");
   const [password, setPassword] = useState<string>("");
   const [loading, setLoading] = useState<boolean>(false);
@@ -76,25 +75,20 @@ export default function SignInScreen() {
               <UiText weight={800} style={styles.title} accessibilityRole="header">
                 Welcome back<UiText weight={800} style={styles.dot}>.</UiText>
               </UiText>
-              <UiText style={styles.sub}>Sign in with your phone number.</UiText>
+              <UiText style={styles.sub}>Sign in to start posting.</UiText>
             </View>
 
             <View style={styles.form}>
-              {!useEmail ? (
+              {appleAvailable ? (
                 <>
-                  <PhoneCodeForm
-                    sendLabel="Send code"
-                    onSend={(phone) => sendPhoneCode(phone, "sign-in")}
-                    onVerify={(phone, code) => verifyPhoneCode(phone, code)}
-                  />
-                  <Pressable onPress={() => setUseEmail(true)} style={styles.switch} hitSlop={6}>
-                    <UiText style={styles.switchText}>
-                      Made your account with an email? <UiText weight={800} style={styles.switchAccent}>Sign in with email</UiText>
-                    </UiText>
-                  </Pressable>
+                  <AppleSignInButton kind="sign-in" onPress={() => signInWithApple()} onError={setError} />
+                  <View style={styles.orRow}>
+                    <View style={styles.orLine} />
+                    <UiText style={styles.orText}>or with email</UiText>
+                    <View style={styles.orLine} />
+                  </View>
                 </>
-              ) : (
-              <>
+              ) : null}
               <AuthField
                 label="Email"
                 value={email}
@@ -126,13 +120,6 @@ export default function SignInScreen() {
               ) : null}
 
               <PrimaryButton label="Sign in" onPress={onSubmit} loading={loading} style={{ marginTop: 6 }} />
-              <Pressable onPress={() => setUseEmail(false)} style={styles.switch} hitSlop={6}>
-                <UiText style={styles.switchText}>
-                  <UiText weight={800} style={styles.switchAccent}>Sign in with your phone number</UiText>
-                </UiText>
-              </Pressable>
-              </>
-              )}
 
               <Pressable onPress={() => router.replace("/(auth)/sign-up")} style={styles.switch} hitSlop={6}>
                 <UiText style={styles.switchText}>
@@ -156,6 +143,9 @@ export default function SignInScreen() {
 }
 
 const styles = StyleSheet.create({
+  orRow: { flexDirection: "row", alignItems: "center", gap: 10, marginVertical: 2 },
+  orLine: { flex: 1, height: StyleSheet.hairlineWidth, backgroundColor: theme.border },
+  orText: { color: theme.textDim, fontSize: 13 },
   safe: { flex: 1, paddingHorizontal: 24 },
   kb: { flex: 1 },
   scroll: { flexGrow: 1, paddingBottom: 24 },
