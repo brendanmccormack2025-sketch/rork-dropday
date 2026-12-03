@@ -120,7 +120,7 @@ import MarkerSheet from "@/components/MarkerSheet";
 import { MANUAL_EDIT_CONFIRM_MESSAGE, guardManualEdits, timelineMatchesState } from "@/lib/autoEdit/confirm";
 import { addManualCut, addSplit, protectedRangesOf } from "@/lib/autoEdit/decisions";
 import { planRangeCut } from "@/lib/autoEdit/rangeCut";
-import { buildSegments, editedToSource, playbackTick, segmentAtEdited } from "@/lib/autoEdit/virtualTimeline";
+import { buildSegments, editedToSource, playbackTick, segmentAtEdited, sourceToEdited } from "@/lib/autoEdit/virtualTimeline";
 import { clipLoopOf, loopOfSegment, loopTick, playheadOnSelect, selectionSuccessor } from "@/lib/autoEdit/clipLoop";
 import { GAPLESS_DEFAULTS, gaplessTick, learnLatency, playPressed, previewSourceFor, type StandbyState } from "@/lib/autoEdit/gaplessPlan";
 import PlaybackControls from "@/components/PlaybackControls";
@@ -3306,7 +3306,8 @@ export default function EditScreen() {
     const before = clipsRef.current.find((c) => c.id === selectedClipIdRef.current);
     const range = (c: DraftClip) => ({ srcStartMs: c.trimStartMs ?? 0, srcEndMs: c.trimEndMs && c.trimEndMs > 0 ? c.trimEndMs : (c.durationMs ?? 0) });
     const wantedSource = seg.srcStartMs + Math.min(seg.outEndMs - seg.outStartMs, Math.max(0, positionMs - seg.outStartMs));
-    const successor = before && clipModeRef.current ? selectionSuccessor(range(before), next.map(range), wantedSource) : -1;
+    // (any selection now: the simple timeline selects by tap, and dragging an edge must not drop the red frame)
+    const successor = before ? selectionSuccessor(range(before), next.map(range), wantedSource) : -1;
     clipsRef.current = next;
     // The two-player loop reads the piece table every frame: it must switch to the new edit list in the same instant as
     // the bookkeeping below. Before, it kept the OLD table until the next render while the index and trim were already
@@ -3671,9 +3672,17 @@ export default function EditScreen() {
     (edge: SeamEdgeInfo, newSourceMs: number, opts?: { minDragMs?: number }) => {
       const model = editStateRef.current;
       if (!model) return;
+      const landed = describeEdgeDrag(model.state, edge, newSourceMs, model.durationMs, opts?.minDragMs).clampedMs;
       userEdit((st) => reshapeCutAtEdge(st, edge, newSourceMs, model.durationMs, opts?.minDragMs));
+      // The cursor stays at the edge that was just dragged (not back at where it was before), so the timeline does
+      // not jump away from the part being edited; the main screen shows that frame.
+      setTimeout(() => {
+        if (commitInFlightRef.current) return; // a full reload seeks by itself
+        const r = sourceToEdited(buildSegments(clipsRef.current), edge.side === "left" ? landed : Math.max(0, landed - 1));
+        if (Number.isFinite(r.editedMs)) handleSeekAny(Math.max(0, r.editedMs));
+      }, 60);
     },
-    [userEdit],
+    [userEdit, handleSeekAny],
   );
 
   // Split: the video is cut into two clips at the playhead (nothing is removed). Instant: only the edit list changes.

@@ -984,16 +984,23 @@ export default function TimelineEditor({
     [selectedLayout],
   );
 
+  // While a seam handle of the selected part is dragged (an AI edit), its red edge follows the finger: a later start
+  // moves the left edge right, a later end moves the right edge right.
+  const seamEdgeShiftPx = (side: "left" | "right"): number => {
+    if (!seamDrag || !selectedLayout || seamDrag.edge.clipId !== selectedLayout.clip.id || seamDrag.edge.side !== side) return 0;
+    return msToPx(seamDrag.drag.clampedMs - seamDrag.edge.atMs);
+  };
+
   // ── Trim handle screen positions ─────────────────────────────────────────
   const trimLeftScreen = useMemo(() => {
     if (!selectedLayout) return -999;
-    return selectedLayout.leftPx + leftTrimDragPx - scrollX - TRIM_HANDLE_W / 2;
-  }, [selectedLayout, scrollX, leftTrimDragPx]);
+    return selectedLayout.leftPx + leftTrimDragPx + seamEdgeShiftPx("left") - scrollX - TRIM_HANDLE_W / 2;
+  }, [selectedLayout, scrollX, leftTrimDragPx, seamDrag]);
 
   const trimRightScreen = useMemo(() => {
     if (!selectedLayout) return -999;
-    return selectedLayout.leftPx + selectedLayout.widthPx - scrollX - TRIM_HANDLE_W / 2;
-  }, [selectedLayout, scrollX]);
+    return selectedLayout.leftPx + selectedLayout.widthPx + seamEdgeShiftPx("right") - scrollX - TRIM_HANDLE_W / 2;
+  }, [selectedLayout, scrollX, seamDrag]);
 
   // ── Dimmed segment screen positions ──────────────────────────────────────
   const leftDimmedScreen = useMemo(() => {

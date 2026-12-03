@@ -44,3 +44,9 @@ assert.ok(tl.indexOf("const zoomRef = useRef(1);") < tl.indexOf("const pinch = u
 assert.match(tl, /if \(layout\.clip\.id !== selectedClipId\) return;\n\s*triggerHaptic/, "only a selected clip can be long-press dragged");
 assert.match(tl, /seams && !dragState && selectedClipId &&/, "edge handles only on the selected part");
 console.log("tap-to-seek: selection-only checks passed");
+// an edge drag on an AI edit: the red edge follows the finger, the cursor stays at the new edge, the part stays selected
+assert.match(tl, /selectedLayout\.leftPx \+ leftTrimDragPx \+ seamEdgeShiftPx\("left"\)/, "the red left edge follows a seam drag");
+assert.match(tl, /selectedLayout\.widthPx \+ seamEdgeShiftPx\("right"\)/, "the red right edge follows a seam drag");
+assert.match(edit, /const successor = before \? selectionSuccessor/, "the dragged part stays selected");
+assert.match(edit, /sourceToEdited\(buildSegments\(clipsRef\.current\), edge\.side === "left" \? landed/, "the cursor lands on the dragged edge");
+console.log("tap-to-seek: edge-drag checks passed");
