@@ -455,7 +455,10 @@ if (!BIN) {
         ok("a label with a filtered word is refused", !setLink(1, 88, "https://shop.example", "kys").ok);
         eq("the first link is kept", q(`select url||'|'||label||'|'||sponsored from public.post_promo_links where post_id='${P(88)}'`), "https://youtube.com/watch?v=abc123|My full story|true");
         const links = (uid) => as(U(uid), `select count(*) from public.post_links_for(array['${P(88)}']::uuid[])`).out;
-        eq("a stranger who can see the post sees its link; a phone contact (who cannot see it) does not", [links(6), links(2)], ["1", "0"]);
+        eq("a stranger the post is shown to sees its link", links(6), "1");
+        Q(`update public.posts set moderation_status = 'hidden' where id = '${P(88)}'`);
+        eq("a hidden post shows no link to others (its creator still sees it)", [links(6), links(1)], ["0", "1"]);
+        Q(`update public.posts set moderation_status = 'active' where id = '${P(88)}'`);
         ok("apps cannot write links directly", !as(U(1), `insert into public.post_promo_links (post_id, url) values ('${P(88)}', 'https://x.example')`).ok);
         as(U(6), `select public.record_post_link_tap('${P(88)}')`); as(U(6), `select public.record_post_link_tap('${P(88)}')`);
         as(U(7), `select public.record_post_link_tap('${P(88)}')`); as(U(1), `select public.record_post_link_tap('${P(88)}')`);

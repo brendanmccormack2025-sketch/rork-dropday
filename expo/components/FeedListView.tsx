@@ -172,7 +172,9 @@ export function FeedListView({
     queryKey: ["post-links", linkIds.join(",")],
     queryFn: () => fetchPostLinks(linkIds),
     enabled: linkIds.length > 0,
-    staleTime: 60_000,
+    // a link is saved a moment after its post: look again every 20 s while the feed is on screen
+    staleTime: 10_000,
+    refetchInterval: screenFocused ? 20_000 : false,
   });
   const links = linksQuery.data;
 

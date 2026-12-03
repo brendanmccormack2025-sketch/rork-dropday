@@ -58,7 +58,7 @@ function PostLinkPill({ link, spotlight, onPress }: Props) {
   if (!spotlight) {
     return (
       <View style={styles.pillRow}>
-        <Pressable onPress={onPress} hitSlop={8} style={styles.pill} accessibilityRole="link" accessibilityLabel={`${pillText(link)}, ${host}`}>
+        <Pressable onPress={onPress} hitSlop={14} style={styles.pill} accessibilityRole="link" accessibilityLabel={`${pillText(link)}, ${host}`}>
           <KindIcon kind={kind} size={15} color="#fff" />
           <UiText style={styles.pillText} numberOfLines={1}>
             {pillText(link)}
@@ -73,17 +73,17 @@ function PostLinkPill({ link, spotlight, onPress }: Props) {
   const scale = grow.interpolate({ inputRange: [0, 1], outputRange: [0.86, 1] });
   return (
     <Animated.View style={[styles.cardWrap, { opacity: grow, transform: [{ scale }] }]}>
-      <Pressable onPress={onPress} style={styles.card} accessibilityRole="link" accessibilityLabel={`${pillText(link)}, ${host}`}>
+      <Pressable onPress={onPress} style={styles.card} hitSlop={6} accessibilityRole="link" accessibilityLabel={`${pillText(link)}, ${host}`}>
         {thumb ? (
           <View style={styles.thumbWrap}>
             <Image source={{ uri: thumb }} style={styles.thumb} contentFit="cover" />
             <View style={styles.playDot}>
-              <Play size={18} color="#fff" fill="#fff" />
+              <Play size={12} color="#fff" fill="#fff" />
             </View>
           </View>
         ) : (
           <View style={[styles.thumbWrap, styles.iconTile]}>
-            <KindIcon kind={kind} size={30} color={theme.accent} />
+            <KindIcon kind={kind} size={24} color={theme.accent} />
           </View>
         )}
         <View style={styles.cardText}>
@@ -113,8 +113,8 @@ const styles = StyleSheet.create({
     alignSelf: "flex-start",
     maxWidth: 260,
     backgroundColor: theme.accent,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
     borderRadius: 999,
   },
   pillText: { color: "#fff", fontSize: 14, fontWeight: "800", flexShrink: 1 },
@@ -126,34 +126,38 @@ const styles = StyleSheet.create({
     textShadowRadius: 3,
     textShadowOffset: { width: 0, height: 1 },
   },
-  cardWrap: { marginBottom: 8, alignSelf: "stretch", maxWidth: 300 },
+  cardWrap: { marginBottom: 8, alignSelf: "flex-start", maxWidth: 330 },
+  // compact: one row (still, words, button) so it never covers much of the video
   card: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
     backgroundColor: "#FFFFFF",
-    borderRadius: 16,
+    borderRadius: 14,
     borderWidth: 2,
     borderColor: theme.accent,
-    padding: 8,
-    gap: 6,
+    padding: 6,
+    paddingRight: 8,
   },
-  thumbWrap: { height: 92, borderRadius: 10, overflow: "hidden", backgroundColor: "#2a2622" },
+  thumbWrap: { width: 56, height: 56, borderRadius: 9, overflow: "hidden", backgroundColor: "#2a2622" },
   thumb: { position: "absolute", left: 0, top: 0, right: 0, bottom: 0 },
   playDot: {
     position: "absolute",
     left: "50%",
     top: "50%",
-    width: 38,
-    height: 38,
-    marginLeft: -19,
-    marginTop: -19,
-    borderRadius: 19,
+    width: 24,
+    height: 24,
+    marginLeft: -12,
+    marginTop: -12,
+    borderRadius: 12,
     backgroundColor: "rgba(0,0,0,0.55)",
     alignItems: "center",
     justifyContent: "center",
   },
   iconTile: { backgroundColor: "#FFF1E9", alignItems: "center", justifyContent: "center" },
-  cardText: { paddingHorizontal: 2 },
+  cardText: { flexShrink: 1, maxWidth: 150 },
   cardTitle: { color: "#1A1A1A", fontSize: 14, fontWeight: "800" },
   cardHost: { color: "#6B6B6B", fontSize: 12, marginTop: 1 },
-  cardBtn: { backgroundColor: theme.accent, borderRadius: 999, paddingVertical: 9, alignItems: "center" },
+  cardBtn: { backgroundColor: theme.accent, borderRadius: 999, paddingVertical: 9, paddingHorizontal: 14 },
   cardBtnText: { color: "#fff", fontSize: 14, fontWeight: "800" },
 });

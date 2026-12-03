@@ -90,14 +90,22 @@ begin
 end;
 $$;
 
--- invoker: the reader's own RLS on post_promo_links (and so on posts) applies
+-- The links of the posts a viewer has in their feed. Security definer: the feed (get_feed_engine) is what decides who
+-- sees a post, and a viewer only asks for ids it was given; a link is never shown for a post that is hidden, failed or
+-- (for anyone but its creator) unjudged.
 create or replace function public.post_links_for(p_ids uuid[])
 returns table (post_id uuid, url text, label text, sponsored boolean)
 language sql
 stable
+security definer
 set search_path = public
 as $$
-  select l.post_id, l.url, l.label, l.sponsored from public.post_promo_links l where l.post_id = any (p_ids);
+  select l.post_id, l.url, l.label, l.sponsored
+  from public.post_promo_links l
+  join public.posts p on p.id = l.post_id
+  where l.post_id = any (p_ids)
+    and auth.uid() is not null
+    and (p.user_id = auth.uid() or (p.status in ('trial', 'survived') and p.moderation_status = 'active'));
 $$;
 
 create or replace function public.record_post_link_tap(p_post_id uuid)
