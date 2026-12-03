@@ -5373,14 +5373,11 @@ export default function EditScreen() {
             selectedClipId={selectedClipId}
             onSeek={handleSeekAny}
             onScrubStart={() => {
-              // Dragging the timeline: playback stops and the selected part lets go. A selected part keeps playback
-              // inside itself (it loops), which pulled the cursor - and the strip - back to it after every drag
-              // while paused.
+              // Dragging the timeline: playback stops and a selected part stops holding the cursor inside itself (its
+              // loop pulled the cursor - and the strip - back to it after every drag while paused). The part STAYS
+              // selected: its red frame and edges remain, so it can still be trimmed or moved.
               setIsPlaying(false);
-              selectedClipIdxRef.current = -1;
               isIsolatedRef.current = false;
-              selectedClipIdRef.current = null;
-              setSelectedClipId(null);
             }}
             playing={isPlaying}
             onSelectClip={handleSelectClip}
