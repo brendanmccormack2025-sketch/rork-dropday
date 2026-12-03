@@ -18,7 +18,7 @@ ok("a short visit elsewhere: the feed is not refetched (no swap under your finge
 ok("the time away is measured from when the feed went out of view", /lastBlurAtRef\.current = Date\.now\(\);/.test(feed));
 ok("the audio session is reset only after the camera changed it", /if \(!recordingMode\) return;/.test(audio) && /restorePlaybackMode\(\);/.test(focus) && /restorePlaybackMode\(\);/.test(tree));
 ok("no screen sets the playback audio mode on every focus anymore", !/setAudioModeAsync/.test(focus) && !/setAudioModeAsync/.test(tree));
-ok("the camera switches to recording on mount and back when it closes", /enterRecordingMode\(\);\n\s+return \(\) => restorePlaybackMode\(\);/.test(camera));
+ok("the camera switches to recording on mount and back when it closes", /enterRecordingMode\(\);/.test(camera) && /setAudioReady\(false\);\n\s+restorePlaybackMode\(\);/.test(camera));
 
 console.log(failed ? `\n${failed} FAILED` : "\nall passed");
 process.exit(failed ? 1 : 0);

@@ -7,6 +7,13 @@ import { setAudioModeAsync } from "expo-audio";
 
 let recordingMode = false;
 
+/**
+ * How long the camera waits after it comes into view before it starts (or turns its microphone on): the screen it
+ * came from pauses its videos just after, and a pause under a running camera could reset the phone to playback-only
+ * and freeze the preview.
+ */
+export const CAMERA_AUDIO_SETTLE_MS = 250;
+
 /** The camera is recording-ready (called when it mounts). */
 export function enterRecordingMode(): void {
   recordingMode = true;

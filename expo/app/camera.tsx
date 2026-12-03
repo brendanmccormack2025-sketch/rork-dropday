@@ -21,7 +21,7 @@ import { BlurView } from "expo-blur";
 import { Gesture, GestureDetector, GestureHandlerRootView } from "react-native-gesture-handler";
 import { runOnJS } from "react-native-reanimated";
 import * as Haptics from "expo-haptics";
-import { enterRecordingMode, restorePlaybackMode } from "@/lib/audioSession";
+import { CAMERA_AUDIO_SETTLE_MS, enterRecordingMode, ensureRecordingAudio, restorePlaybackMode } from "@/lib/audioSession";
 import { AFTER_PREVIOUS_MS, WAIT_FOR_PREVIOUS_MAX_MS, acquireCamera, onCameraReleased, othersAlive } from "@/lib/cameraInstances";
 import { Camera as CameraIcon, Check, Delete, RefreshCw, X, Zap, ZapOff } from "lucide-react-native";
 
@@ -248,7 +248,38 @@ function CameraScreen({ onFailure }: { onFailure: (reason: string) => void }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => () => camInstance.current?.release(), []);
-  const viewMounted = !!permission?.granted && facingLoaded && previousGone;
+  // Audio: one switch to record mode when the camera comes into view (also on first open), back to playback when it
+  // leaves. Nothing touches the audio session at the moment a recording starts: the camera configures it itself then,
+  // and a second change at that instant made iOS abort every recording ("Couldn't start recording").
+  // The screen we came from (the feed) pauses its video a moment AFTER this screen takes focus, and that pause can
+  // reset the phone to playback-only under a running camera: the preview froze on its last frame. So the camera waits
+  // CAMERA_AUDIO_SETTLE_MS for the feed to go quiet, sets record mode again (and waits for it), and only then starts
+  // (first open) or turns its microphone back on (coming back from the editor).
+  const [audioReady, setAudioReady] = useState(false);
+  const [audioEverReady, setAudioEverReady] = useState(false);
+  const isRecordingRef = useRef(false);
+  isRecordingRef.current = isRecording;
+  useFocusEffect(
+    useCallback(() => {
+      let cancelled = false;
+      enterRecordingMode();
+      const timer = setTimeout(async () => {
+        if (!isRecordingRef.current) await ensureRecordingAudio();
+        if (cancelled) return;
+        recordBreadcrumb(`camera #${camN}: audio settled`);
+        setAudioReady(true);
+        setAudioEverReady(true);
+      }, CAMERA_AUDIO_SETTLE_MS);
+      return () => {
+        cancelled = true;
+        clearTimeout(timer);
+        setAudioReady(false);
+        restorePlaybackMode();
+      };
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []),
+  );
+  const viewMounted = !!permission?.granted && facingLoaded && previousGone && audioEverReady;
   // how far the camera got, for crashes that leave no report (uploaded at the next launch)
   useEffect(() => recordBreadcrumb(`camera #${camN}: screen mounted`), [camN]);
   useEffect(() => {
@@ -276,15 +307,6 @@ function CameraScreen({ onFailure }: { onFailure: (reason: string) => void }) {
   // fought the editor's players for the audio session: playback froze. Only the microphone: turning the whole camera
   // off and on (active) left a black preview.
   const isFocused = useIsFocused();
-  // Audio: one switch to record mode when the camera comes into view (also on first open), back to playback when it
-  // leaves. Nothing touches the audio session at the moment a recording starts: the camera configures it itself then,
-  // and a second change at that instant made iOS abort every recording ("Couldn't start recording").
-  useFocusEffect(
-    useCallback(() => {
-      enterRecordingMode();
-      return () => restorePlaybackMode();
-    }, []),
-  );
 
   useEffect(() => {
     return () => {
@@ -490,13 +512,13 @@ function CameraScreen({ onFailure }: { onFailure: (reason: string) => void }) {
       <StatusBar style="light" hidden={false} />
 
       {/* One CameraView, mounted for the whole screen and never replaced: a flip only changes `facing`. */}
-      {facingLoaded && previousGone && (
+      {facingLoaded && previousGone && audioEverReady && (
         <CameraView
           ref={cameraRef}
           style={StyleSheet.absoluteFill}
           facing={facing}
           mode="video"
-          mute={!isFocused}
+          mute={!isFocused || !audioReady}
           enableTorch={flash === "torch"}
           zoom={zoom}
           mirror={facing === "front"}

@@ -19,7 +19,7 @@ a.release();
 ok("releasing twice counts once", othersAlive() === 0 && told === 1);
 off(); b.release();
 ok("never waits forever (1.5 s at most)", WAIT_FOR_PREVIOUS_MAX_MS === 1500);
-ok("the preview is not started until the previous camera is gone", /\{facingLoaded && previousGone && \(\s*<CameraView/.test(cam) && /const viewMounted = !!permission\?\.granted && facingLoaded && previousGone;/.test(cam));
+ok("the preview is not started until the previous camera is gone and the audio has settled", /\{facingLoaded && previousGone && audioEverReady && \(\s*<CameraView/.test(cam) && /const viewMounted = !!permission\?\.granted && facingLoaded && previousGone && audioEverReady;/.test(cam));
 ok("each camera screen releases its slot when it closes", /useEffect\(\(\) => \(\) => camInstance\.current\?\.release\(\), \[\]\);/.test(cam));
 ok("every camera opening is logged with its own number (not once per app run)", /recordBreadcrumb\(`camera #\$\{camN\}: screen mounted`\)/.test(cam) && /recordBreadcrumb\(`camera #\$\{camN\}: ready`\)/.test(cam));
 console.log(failed ? `\n${failed} failed` : "\nall passed"); process.exit(failed ? 1 : 0);
