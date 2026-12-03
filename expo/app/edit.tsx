@@ -5363,7 +5363,16 @@ export default function EditScreen() {
             activeClipIndex={activeIndex}
             selectedClipId={selectedClipId}
             onSeek={handleSeekAny}
-            onScrubStart={() => setIsPlaying(false)}
+            onScrubStart={() => {
+              // Dragging the timeline: playback stops and the selected part lets go. A selected part keeps playback
+              // inside itself (it loops), which pulled the cursor - and the strip - back to it after every drag
+              // while paused.
+              setIsPlaying(false);
+              selectedClipIdxRef.current = -1;
+              isIsolatedRef.current = false;
+              selectedClipIdRef.current = null;
+              setSelectedClipId(null);
+            }}
             playing={isPlaying}
             onSelectClip={handleSelectClip}
             onClipUpdate={handleClipUpdate}

@@ -35,7 +35,8 @@ assert.match(tl, /EDGE_PAD = Math\.max\(20, Math\.round\(e\.nativeEvent\.layout\
 assert.match(tl, /const playheadScreen = stripW > 0 \? stripW \/ 2/, "the playhead is fixed in the centre");
 assert.match(tl, /onScrollBeginDrag=\{handleUserScrollBegin\}/, "dragging the strip is scrubbing");
 assert.match(tl, /onSeekRef\.current\(Math\.max\(0, pxToMs\(x\)\)\)/, "the video follows the finger");
-assert.match(edit, /onScrubStart=\{\(\) => setIsPlaying\(false\)\}/, "dragging the strip stops playback");
+assert.match(edit, /onScrubStart=\{\(\) => \{[\s\S]{0,300}setIsPlaying\(false\);[\s\S]{0,200}isIsolatedRef\.current = false;/, "dragging the strip stops playback and lets go of the selected part");
+assert.match(tl, /if \(Date\.now\(\) < settleUntilRef\.current\) return;/, "a late position never pulls the strip back after a drag");
 assert.match(tl, /const ms = b\.ms \+ Math\.min\(300, Date\.now\(\) - b\.at\)/, "while playing the strip glides");
 console.log("tap-to-seek: drag-the-timeline checks passed");
 // the pinch's refs exist before the gesture is built; only the selected part moves

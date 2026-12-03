@@ -456,11 +456,14 @@ export default function TimelineEditor({
   const momentumRef = useRef(false);
   const endTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastScrubSeekAtRef = useRef(0);
+  const settleUntilRef = useRef(0);
   const glideBaseRef = useRef({ ms: 0, at: 0 });
   useEffect(() => {
     glideBaseRef.current = { ms: positionMs, at: Date.now() };
     if (userScrollingRef.current || isTrimming || dragState || !scrollRef.current || containerW.current < 100) return;
     if (playing) return; // the glide loop below moves it
+    // Right after the finger let go, a late position from an earlier seek must not pull the strip back.
+    if (Date.now() < settleUntilRef.current) return;
     const x = clamp(msToPx(positionMs), 0, msToPx(totalDurationMs));
     if (Math.abs(x - scrollXRef.current) < 0.5) return;
     scrollRef.current.scrollTo({ x, animated: false });
@@ -515,6 +518,7 @@ export default function TimelineEditor({
     if (endTimerRef.current) clearTimeout(endTimerRef.current);
     if (!userScrollingRef.current) return;
     momentumRef.current = false;
+    settleUntilRef.current = Date.now() + 500;
     onSeekRef.current(Math.max(0, pxToMs(scrollXRef.current)));
     userScrollingRef.current = false;
   }, []);
