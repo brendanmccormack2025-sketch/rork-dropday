@@ -18,6 +18,20 @@ export function contactsAvailable(getNativeModule: () => unknown): boolean {
   }
 }
 
+/**
+ * A short fingerprint of what would be uploaded (numbers + emails, order ignored): contacts are read on every app open and
+ * uploaded only when it changed (or a week passed), so someone added to your contacts counts right away.
+ */
+export function contactsFingerprint(numbers: string[], emails: string[]): string {
+  const text = [...numbers].sort().join(",") + "|" + [...emails].sort().join(",");
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return `${numbers.length}.${emails.length}.${h.toString(16)}`;
+}
+
 export function shouldResync(lastSyncedMs: number | null | undefined, nowMs: number): boolean {
   if (lastSyncedMs == null || !Number.isFinite(lastSyncedMs)) return true;
   return nowMs - lastSyncedMs >= CONTACTS_RESYNC_MS;

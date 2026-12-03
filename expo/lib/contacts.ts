@@ -8,7 +8,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { requireOptionalNativeModule } from "expo";
 
 import { supabase } from "@/lib/supabase";
-import { collectEmails, collectNumbers, contactsAvailable, shouldResync } from "@/lib/contactsSync";
+import { collectEmails, collectNumbers, contactsAvailable, contactsFingerprint, shouldResync } from "@/lib/contactsSync";
 import { regionFromLocale } from "@/lib/phone";
 
 type ContactsModule = {
@@ -45,6 +45,7 @@ export function deviceRegion(): string | null {
 
 const keyOf = (userId: string) => `contacts_synced_at:${userId}`;
 const enabledKey = (userId: string) => `contacts_enabled:${userId}`;
+const fingerprintKey = (userId: string) => `contacts_fp:${userId}`;
 
 async function readAllNumbers(mod: ContactsModule): Promise<{ numbers: string[]; emails: string[] }> {
   const region = deviceRegion();
@@ -61,14 +62,15 @@ async function readAllNumbers(mod: ContactsModule): Promise<{ numbers: string[];
   return { numbers: [...all], emails: [...mails] };
 }
 
-async function upload(userId: string, mod: ContactsModule): Promise<boolean> {
-  const { numbers, emails } = await readAllNumbers(mod);
+async function upload(userId: string, mod: ContactsModule, read?: { numbers: string[]; emails: string[] }): Promise<boolean> {
+  const { numbers, emails } = read ?? (await readAllNumbers(mod));
   const { error } = await supabase.rpc("sync_my_contacts", { p_numbers: numbers });
   if (error) return false;
   // email matching is best effort: a server without it yet must not break the phone-number sync
   await supabase.rpc("sync_my_contact_emails", { p_emails: emails });
   await supabase.rpc("set_my_email_hash");
   await AsyncStorage.setItem(keyOf(userId), String(Date.now()));
+  await AsyncStorage.setItem(fingerprintKey(userId), contactsFingerprint(numbers, emails));
   return true;
 }
 
@@ -83,17 +85,22 @@ export async function enableContacts(userId: string): Promise<"granted" | "denie
   return "granted";
 }
 
-/** On app open: re-sync at most once a week, only if the user turned it on and permission is still granted. */
+/**
+ * On every app open (only if the user turned it on and permission is still granted): contacts are read on the phone and
+ * uploaded when they changed since the last upload, or a week passed. Someone just added to your contacts counts at once.
+ */
 export async function syncContactsIfDue(userId: string): Promise<void> {
   try {
     const mod = loadModule();
     if (!mod) return;
     if ((await AsyncStorage.getItem(enabledKey(userId))) !== "1") return;
-    const last = Number(await AsyncStorage.getItem(keyOf(userId)));
-    if (!shouldResync(Number.isFinite(last) && last > 0 ? last : null, Date.now())) return;
     const perm = await mod.getPermissionsAsync();
     if (!perm.granted) return;
-    await upload(userId, mod);
+    const read = await readAllNumbers(mod);
+    const last = Number(await AsyncStorage.getItem(keyOf(userId)));
+    const changed = (await AsyncStorage.getItem(fingerprintKey(userId))) !== contactsFingerprint(read.numbers, read.emails);
+    if (!changed && !shouldResync(Number.isFinite(last) && last > 0 ? last : null, Date.now())) return;
+    await upload(userId, mod, read);
   } catch {
     // never blocks the app
   }
@@ -101,7 +108,7 @@ export async function syncContactsIfDue(userId: string): Promise<void> {
 
 export async function removeContactsData(userId: string): Promise<boolean> {
   const { error } = await supabase.rpc("remove_my_contacts");
-  await AsyncStorage.multiRemove([keyOf(userId), enabledKey(userId)]).catch(() => {});
+  await AsyncStorage.multiRemove([keyOf(userId), enabledKey(userId), fingerprintKey(userId)]).catch(() => {});
   return !error;
 }
 

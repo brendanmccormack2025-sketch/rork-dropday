@@ -1,4 +1,4 @@
-import React, { useRef, useState } from "react";
+import React, { useState } from "react";
 import {
   Keyboard,
   KeyboardAvoidingView,
@@ -13,107 +13,25 @@ import { Image } from "expo-image";
 import UiText from "@/components/UiText";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router, useNavigation } from "expo-router";
-import { ArrowLeft, Check, Mail } from "lucide-react-native";
+import { ArrowLeft, Check } from "lucide-react-native";
 
 import ScreenBackground from "@/components/ScreenBackground";
 import PrimaryButton from "@/components/PrimaryButton";
 import AuthField from "@/components/AuthField";
+import PhoneCodeForm from "@/components/PhoneCodeForm";
 import { theme } from "@/constants/theme";
 import { useAuth } from "@/providers/AuthProvider";
 
 export default function SignUpScreen() {
   const navigation = useNavigation();
-  const { signUpWithEmail } = useAuth();
+  const { sendPhoneCode, verifyPhoneCode } = useAuth();
   const [username, setUsername] = useState<string>("");
-  const [email, setEmail] = useState<string>("");
-  const [password, setPassword] = useState<string>("");
-  const [loading, setLoading] = useState<boolean>(false);
-  const [error, setError] = useState<string | null>(null);
-  const [showCheckInbox, setShowCheckInbox] = useState<boolean>(false);
-  const emailRef = useRef<TextInput>(null);
-  const passwordRef = useRef<TextInput>(null);
 
   // Self-reported 13+ age confirmation
   const [ageConfirmed, setAgeConfirmed] = useState<boolean>(false);
 
   // Terms acceptance
   const [agreedToTerms, setAgreedToTerms] = useState<boolean>(false);
-
-  const onSubmit = async () => {
-    setError(null);
-    if (!username.trim() || !email || !password) {
-      setError("Pick a username, email, and password.");
-      return;
-    }
-    if (password.length < 6) {
-      setError("Password must be at least 6 characters.");
-      return;
-    }
-    if (!ageConfirmed) {
-      setError("You must confirm you are 13 or older to continue.");
-      return;
-    }
-    if (!agreedToTerms) {
-      setError("Please agree to the Terms of Use and Privacy Policy to continue.");
-      return;
-    }
-    setLoading(true);
-    try {
-      await signUpWithEmail(email, password, username, undefined, agreedToTerms, ageConfirmed);
-    } catch (e: any) {
-      const msg: string = e?.message ?? "Sign-up failed.";
-      const code: string = (e as any)?.code ?? "";
-      if (/email not confirmed/i.test(msg) || code === "email_not_confirmed") {
-        setShowCheckInbox(true);
-        return;
-      }
-      if (/user already registered/i.test(msg)) {
-        setError("That email is already registered. Try signing in.");
-      } else if (/rate limit/i.test(msg) || /too many/i.test(msg)) {
-        setError(
-          "Email rate limit reached. Wait ~1 hour, or disable email confirmation in Supabase."
-        );
-      } else if (/invalid/i.test(msg) && /email/i.test(msg)) {
-        setError("That email address isn't accepted. Try another.");
-      } else {
-        setError(msg);
-      }
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  if (showCheckInbox) {
-    return (
-      <ScreenBackground>
-        <SafeAreaView style={styles.safe}>
-          <Pressable
-            onPress={() => setShowCheckInbox(false)}
-            style={[styles.back, { marginTop: 8 }]}
-            accessibilityLabel="Back"
-          >
-            <ArrowLeft color={theme.text} size={22} />
-          </Pressable>
-
-          <View style={styles.checkInboxWrap}>
-            <View style={styles.mailIconWrap}>
-              <Mail color={theme.accent} size={40} />
-            </View>
-            <UiText style={styles.checkInboxTitle}>Check your inbox!</UiText>
-            <UiText style={styles.checkInboxBody}>
-              We sent a confirmation link to{" "}
-              <UiText style={styles.checkInboxEmail}>{email}</UiText>.
-              Tap it, then come back here and sign in.
-            </UiText>
-            <PrimaryButton
-              label="Go to sign in"
-              onPress={() => router.replace("/(auth)/sign-in")}
-            />
-          </View>
-        </SafeAreaView>
-      </ScreenBackground>
-    );
-  }
 
   const checkbox = (checked: boolean, toggle: () => void, children: React.ReactNode) => (
     <Pressable onPress={toggle} style={styles.termsRow} accessibilityRole="checkbox" accessibilityState={{ checked }}>
@@ -145,82 +63,67 @@ export default function SignUpScreen() {
                 <UiText weight={800} style={styles.title} accessibilityRole="header">
                   Start posting<UiText weight={800} style={styles.dot}>.</UiText>
                 </UiText>
-                <UiText style={styles.sub}>Create your account in seconds.</UiText>
+                <UiText style={styles.sub}>Create your account with your phone number.</UiText>
               </View>
 
               <View style={styles.form}>
-                <AuthField
-                  label="Username"
-                  value={username}
-                  onChangeText={setUsername}
-                  placeholder="yourname"
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  maxLength={24}
-                  textContentType="username"
-                  returnKeyType="next"
-                  onSubmitEditing={() => emailRef.current?.focus()}
+                {/* Phone is the only way to create an account (a code by text; migration-phone-auth.sql) */}
+                <PhoneCodeForm
+                  sendLabel="Create account"
+                  header={
+                    <AuthField
+                      label="Username"
+                      value={username}
+                      onChangeText={setUsername}
+                      placeholder="yourname"
+                      autoCapitalize="none"
+                      autoCorrect={false}
+                      maxLength={24}
+                      textContentType="username"
+                      returnKeyType="next"
+                    />
+                  }
+                  footer={
+                    <View style={styles.checks}>
+                      {checkbox(ageConfirmed, () => setAgeConfirmed((v) => !v), "I confirm that I am 13 years of age or older.")}
+                      {checkbox(
+                        agreedToTerms,
+                        () => setAgreedToTerms((v) => !v),
+                        <>
+                          I agree to the{" "}
+                          <UiText
+                            style={styles.termsLink}
+                            onPress={(e) => {
+                              e.stopPropagation?.();
+                              router.push("/(auth)/legal?tab=terms");
+                            }}
+                          >
+                            Terms of Use
+                          </UiText>
+                          {" and "}
+                          <UiText
+                            style={styles.termsLink}
+                            onPress={(e) => {
+                              e.stopPropagation?.();
+                              router.push("/(auth)/legal?tab=privacy");
+                            }}
+                          >
+                            Privacy Policy
+                          </UiText>
+                          . Tryal has zero tolerance for objectionable content and abusive users.
+                        </>,
+                      )}
+                    </View>
+                  }
+                  beforeSend={() => {
+                    if (!username.trim()) return "Pick a username.";
+                    if (!ageConfirmed) return "You must confirm you are 13 or older to continue.";
+                    if (!agreedToTerms) return "Please agree to the Terms of Use and Privacy Policy to continue.";
+                    return null;
+                  }}
+                  onSend={(phone) => sendPhoneCode(phone, "sign-up", { username, agreedToTerms, ageConfirmed13Plus: ageConfirmed })}
+                  onVerify={(phone, code) => verifyPhoneCode(phone, code, { agreedToTerms, ageConfirmed13Plus: ageConfirmed })}
                 />
-                <AuthField
-                  ref={emailRef}
-                  label="Email"
-                  value={email}
-                  onChangeText={setEmail}
-                  placeholder="you@email.com"
-                  autoCapitalize="none"
-                  keyboardType="email-address"
-                  autoComplete="email"
-                  textContentType="emailAddress"
-                  returnKeyType="next"
-                  onSubmitEditing={() => passwordRef.current?.focus()}
-                />
-                <AuthField
-                  ref={passwordRef}
-                  label="Password"
-                  value={password}
-                  onChangeText={setPassword}
-                  placeholder="At least 6 characters"
-                  secureTextEntry
-                  autoComplete="password-new"
-                  textContentType="newPassword"
-                  returnKeyType="done"
-                />
-                {error ? (
-                  <View style={styles.errorBox}>
-                    <UiText style={styles.error}>{error}</UiText>
-                  </View>
-                ) : null}
-                <View style={styles.checks}>
-                  {checkbox(ageConfirmed, () => setAgeConfirmed((v) => !v), "I confirm that I am 13 years of age or older.")}
-                  {checkbox(
-                    agreedToTerms,
-                    () => setAgreedToTerms((v) => !v),
-                    <>
-                      I agree to the{" "}
-                      <UiText
-                        style={styles.termsLink}
-                        onPress={(e) => {
-                          e.stopPropagation?.();
-                          router.push("/(auth)/legal?tab=terms");
-                        }}
-                      >
-                        Terms of Use
-                      </UiText>
-                      {" and "}
-                      <UiText
-                        style={styles.termsLink}
-                        onPress={(e) => {
-                          e.stopPropagation?.();
-                          router.push("/(auth)/legal?tab=privacy");
-                        }}
-                      >
-                        Privacy Policy
-                      </UiText>
-                      . Tryal has zero tolerance for objectionable content and abusive users.
-                    </>,
-                  )}
-                </View>
-                <PrimaryButton label="Create account" onPress={onSubmit} loading={loading} disabled={!agreedToTerms || !ageConfirmed} style={{ marginTop: 4 }} />
                 <Pressable onPress={() => router.replace("/(auth)/sign-in")} style={styles.switch} hitSlop={6}>
                   <UiText style={styles.switchText}>
                     Already have an account? <UiText weight={800} style={styles.switchAccent}>Sign in</UiText>

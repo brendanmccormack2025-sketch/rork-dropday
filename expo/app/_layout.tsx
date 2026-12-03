@@ -11,7 +11,7 @@ import { Stack, usePathname, useRouter, useSegments } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import React, { useEffect } from "react";
-import { Appearance, View } from "react-native";
+import { AppState, Appearance, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { useFonts } from "expo-font";
@@ -41,6 +41,8 @@ import { useQuery } from "@tanstack/react-query";
 import { UserBlocksProvider } from "@/hooks/useUserBlocks";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { isContactsAvailable, isContactsEnabled, syncContactsIfDue } from "@/lib/contacts";
+import { needsPhoneVerification } from "@/lib/phoneAuth";
+import { supabase } from "@/lib/supabase";
 import { redeemPendingInvite } from "@/lib/invite";
 import { setPerfScreen, startPerfWatch } from "@/lib/perfWatch";
 import { scheduleLaunchCleanup } from "@/lib/storageCleanup";
@@ -94,6 +96,20 @@ function AuthGate({ children }: { children: React.ReactNode }) {
     };
   }, [router]);
 
+  // Contacts also re-checked each time the app comes back to the foreground (at most once a minute; uploaded only if they
+  // changed), so someone added to your contacts while the app was in the background counts right away.
+  const contactsCheckedAt = React.useRef(0);
+  useEffect(() => {
+    const id = session?.user?.id;
+    if (!id) return;
+    const sub = AppState.addEventListener("change", (st) => {
+      if (st !== "active" || Date.now() - contactsCheckedAt.current < 60_000) return;
+      contactsCheckedAt.current = Date.now();
+      void syncContactsIfDue(id);
+    });
+    return () => sub.remove();
+  }, [session?.user?.id]);
+
   // Build in silence: re-sync contacts (only if the user turned it on) on app open, at most weekly; and offer the
   // optional phone number step once per account (after the auth screens are gone).
   const phoneStepChecked = React.useRef<string | null>(null);
@@ -105,11 +121,22 @@ function AuthGate({ children }: { children: React.ReactNode }) {
     void syncContactsIfDue(id);
     void redeemPendingInvite();   // an invite link opened before the account existed
     void registerForPush(id);     // ask once, then save this phone's Expo push token for the account
-    AsyncStorage.multiGet([phonePromptKey(id), contactsPromptKey(id)]).then(async ([[, phoneSeen], [, contactsSeen]]) => {
-      if (!phoneSeen) {
-        router.push("/onboarding-phone" as never); // it goes on to the contacts step
-        return;
-      }
+    // PHONE SIGN-UP: an account without a verified number (made with an email before) verifies one first; no skip. Only once
+    // the server has phone sign-up on (phone_auth_required; without the migration nobody is stopped).
+    const user = session?.user;
+    void (async () => {
+      if (!needsPhoneVerification(user)) return false;
+      const r: { data: unknown; error: unknown } = await supabase.rpc("phone_auth_required").then((x: { data: unknown; error: unknown }) => x, () => ({ data: false, error: true }));
+      if (r.error || r.data !== true) return false;
+      router.replace("/verify-phone" as never);   // it goes on to the contacts step
+      return true;
+    })().then((gated) => {
+      if (gated) return;
+      contactsStep();
+    });
+    const contactsStep = () => AsyncStorage.multiGet([phonePromptKey(id), contactsPromptKey(id)]).then(async ([[, phoneSeen], [, contactsSeen]]) => {
+      // the number was verified at sign-up: the old optional phone step is only for an account that somehow has none
+      void phoneSeen;
       // accounts made before the contacts step existed: shown once, if contacts are not on yet
       if (!contactsSeen && isContactsAvailable() && !(await isContactsEnabled(id).catch(() => false))) {
         router.push("/onboarding-contacts" as never);

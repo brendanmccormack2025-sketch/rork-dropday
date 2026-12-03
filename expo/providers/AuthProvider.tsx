@@ -216,6 +216,58 @@ export const [AuthProvider, useAuth] = createContextHook(() => {
     []
   );
 
+  // ── PHONE (the only way to create an account; migration-phone-auth.sql) ──
+  /** Texts a code. Sign-up may create the account (with its username and the consents); sign-in never does. */
+  const sendPhoneCode = useCallback(
+    async (phone: string, mode: "sign-up" | "sign-in", signup?: { username: string; agreedToTerms: boolean; ageConfirmed13Plus: boolean }) => {
+      const { error } = await supabase.auth.signInWithOtp({
+        phone,
+        options: {
+          shouldCreateUser: mode === "sign-up",
+          data: signup
+            ? {
+                username: signup.username.trim(),
+                terms_accepted_at: signup.agreedToTerms ? new Date().toISOString() : undefined,
+                age_confirmed_13_plus: signup.ageConfirmed13Plus || undefined,
+              }
+            : undefined,
+        },
+      });
+      if (error) throw error;
+    },
+    [],
+  );
+
+  /** The code from the text: signs in (and, for a new account, records the consents on the profile). */
+  const verifyPhoneCode = useCallback(async (phone: string, code: string, signup?: { agreedToTerms: boolean; ageConfirmed13Plus: boolean }) => {
+    const { data, error } = await supabase.auth.verifyOtp({ phone, token: code, type: "sms" });
+    if (error) throw error;
+    const uid = data.user?.id;
+    if (uid && data.user) {
+      await ensureProfile(data.user).catch(() => {});
+      if (signup && (signup.agreedToTerms || signup.ageConfirmed13Plus)) {
+        const update: Record<string, unknown> = {};
+        if (signup.agreedToTerms) update.terms_accepted_at = new Date().toISOString();
+        if (signup.ageConfirmed13Plus) update.age_confirmed_13_plus = true;
+        await supabase.from("profiles").update(update).eq("id", uid).then(null, () => {});
+      }
+    }
+  }, []);
+
+  /** An older (email) account adds and verifies a number: a code is texted to it. */
+  const startPhoneVerification = useCallback(async (phone: string) => {
+    const { error } = await supabase.auth.updateUser({ phone });
+    if (error) throw error;
+  }, []);
+
+  const confirmPhoneVerification = useCallback(async (phone: string, code: string) => {
+    const { data, error } = await supabase.auth.verifyOtp({ phone, token: code, type: "phone_change" });
+    if (error) throw error;
+    // the session's user now carries the confirmed phone
+    if (data.session) setState((prev) => ({ ...prev, session: data.session, user: data.session?.user ?? prev.user }));
+    else await supabase.auth.refreshSession().then(null, () => {});
+  }, []);
+
   const signInWithApple = useCallback(async () => {
     if (Platform.OS !== "ios") {
       throw new Error("Apple Sign-In is only available on iOS.");
@@ -327,9 +379,13 @@ export const [AuthProvider, useAuth] = createContextHook(() => {
       signUpWithEmail,
       signInWithApple,
       signInWithGoogle,
+      sendPhoneCode,
+      verifyPhoneCode,
+      startPhoneVerification,
+      confirmPhoneVerification,
       signOut,
       deleteAccount,
     }),
-    [state, signInWithEmail, signUpWithEmail, signInWithApple, signInWithGoogle, signOut, deleteAccount]
+    [state, signInWithEmail, signUpWithEmail, signInWithApple, signInWithGoogle, sendPhoneCode, verifyPhoneCode, startPhoneVerification, confirmPhoneVerification, signOut, deleteAccount]
   );
 });

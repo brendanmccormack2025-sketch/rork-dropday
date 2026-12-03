@@ -1,0 +1,28 @@
+// Run-through: phone sign-up (the only way to create an account), contacts re-checked on every open.
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+const { phoneForAuth, cleanCode, displayPhone, needsPhoneVerification, phoneAuthError } = await import("../lib/phoneAuth.ts");
+const { contactsFingerprint } = await import("../lib/contactsSync.ts");
+assert.equal(phoneForAuth("(415) 555-0123", "US"), "+14155550123");
+assert.equal(phoneForAuth("4155550123", null), "+14155550123", "no region: US");
+assert.equal(phoneForAuth("+44 7700 900123", "US"), "+447700900123");
+assert.equal(phoneForAuth("123", "US"), null);
+assert.equal(cleanCode("12 34-56789"), "123456");
+assert.equal(displayPhone("+14155550123"), "+1 415 555 0123");
+assert.equal(needsPhoneVerification({ phone: "", phone_confirmed_at: null }), true);
+assert.equal(needsPhoneVerification({ phone: "14155550123", phone_confirmed_at: null }), true);
+assert.equal(needsPhoneVerification({ phone: "14155550123", phone_confirmed_at: "2026-12-03T00:00:00Z" }), false);
+assert.match(phoneAuthError("Signups not allowed for otp", "send"), /no account with this number/);
+assert.match(phoneAuthError("Token has expired or is invalid", "verify"), /code didn't work/);
+assert.match(phoneAuthError("Database error saving new user", "send"), /username is taken/);
+assert.equal(contactsFingerprint(["+1", "+2"], ["a@b.co"]), contactsFingerprint(["+2", "+1"], ["a@b.co"]), "order ignored");
+assert.notEqual(contactsFingerprint(["+1"], []), contactsFingerprint(["+1", "+2"], []), "a new contact changes it");
+const read = (p) => readFileSync(new URL(p, import.meta.url), "utf8");
+const signup = read("../app/(auth)/sign-up.tsx"), signin = read("../app/(auth)/sign-in.tsx"), layout = read("../app/_layout.tsx"), contacts = read("../lib/contacts.ts");
+assert.ok(/PhoneCodeForm/.test(signup) && !/signUpWithEmail/.test(signup) && !/label="Email"/.test(signup), "sign-up is phone only");
+assert.ok(/PhoneCodeForm/.test(signin) && /Sign in with email/.test(signin), "sign-in: phone, email kept for older accounts");
+assert.match(layout, /phone_auth_required/, "the verify step only when the server has phone sign-up on");
+assert.match(contacts, /const changed = /, "contacts uploaded when they changed");
+const sql = read("../supabase/migration-phone-auth.sql");
+assert.match(sql, /before insert on auth\.users/, "the database refuses new accounts without a phone");
+console.log("phone-auth: all checks passed");
