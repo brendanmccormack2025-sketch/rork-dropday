@@ -177,6 +177,7 @@ import {
 } from "@/providers/PostsProvider";
 import TimelineEditor, { effectiveDurationMs } from "@/components/TimelineEditor";
 import { clipUnderPlayheadBy } from "@/lib/clipUnderPlayhead";
+import { aiEditLabel, aiEditPercent, type AiEditPhase } from "@/lib/aiEditProgress";
 import { JUMP_REPORTS_MAX, isUnexpectedJump } from "@/lib/playheadJump";
 
 const clipUnderPlayhead = (clips: readonly DraftClip[], atMs: number) => clipUnderPlayheadBy(clips, atMs, effectiveDurationMs);
@@ -661,6 +662,34 @@ export default function EditScreen() {
   // Captions are still on their way: transcription running, or the AI plan not finished.
   const planPending = !!captions.transcribedUri && !!captions.words && !planDone;
   const captionsBusy = captions.pending || planPending;
+  // ── AI edit progress (0-100%) ──
+  // Only when an AI edit was chosen; the phase follows what is actually running. The percentage only moves forward.
+  const aiChosen = editChoice.explicit && (editChoice.silence || editChoice.cleanup || editChoice.captions);
+  const aiPhase: AiEditPhase = autoEditRunning ? "pauses" : captions.pending ? "words" : planPending ? "plan" : "done";
+  const aiPhaseRef = useRef<{ phase: AiEditPhase; since: number }>({ phase: "done", since: Date.now() });
+  if (aiPhaseRef.current.phase !== aiPhase) aiPhaseRef.current = { phase: aiPhase, since: Date.now() };
+  const [aiPercent, setAiPercent] = useState(0);
+  const [aiShown, setAiShown] = useState(false);
+  useEffect(() => {
+    if (!aiChosen) return;
+    if (aiPhase === "done") {
+      if (!aiShown) return;
+      setAiPercent(100);
+      const t = setTimeout(() => setAiShown(false), 700);
+      return () => clearTimeout(t);
+    }
+    setAiShown(true);
+    const videoMs = clipsRef.current.reduce((n, c) => n + (c.durationMs ?? 0), 0);
+    const tick = () => {
+      const { phase, since } = aiPhaseRef.current;
+      const p = aiEditPercent(phase, Date.now() - since, videoMs);
+      setAiPercent((prev) => Math.max(prev, p));
+    };
+    tick();
+    const id = setInterval(tick, 150);
+    return () => clearInterval(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [aiChosen, aiPhase]);
   const captionsBusyRef = useRef(false);
   captionsBusyRef.current = captionsBusy;
   const [finishingCaptions, setFinishingCaptions] = useState(false);
@@ -5340,12 +5369,22 @@ export default function EditScreen() {
             onReplay={handleReplay}
           />
         )}
-        {autoEditRunning && (
+        {aiChosen && aiShown ? (
+          <View style={styles.aiProgressWrap} accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: aiPercent }}>
+            <View style={styles.aiProgressTop}>
+              <UiText style={styles.autoEditText}>{aiEditLabel(aiPhase)}...</UiText>
+              <UiText style={styles.aiProgressPct}>{aiPercent}%</UiText>
+            </View>
+            <View style={styles.aiProgressTrack}>
+              <View style={[styles.aiProgressFill, { width: `${aiPercent}%` }]} />
+            </View>
+          </View>
+        ) : autoEditRunning ? (
           <View style={styles.autoEditRow}>
             <ActivityIndicator size="small" color={theme.textMuted} />
             <UiText style={styles.autoEditText}>Auto-editing...</UiText>
           </View>
-        )}
+        ) : null}
         {autoEditNote && !autoEditRunning && (
           <View style={styles.autoEditRow}>
             <UiText style={styles.autoEditText}>{autoEditNote}</UiText>
@@ -6109,6 +6148,11 @@ const styles = StyleSheet.create({
     borderTopColor: "rgba(10,10,10,0.05)",
     backgroundColor: "#F5F3EE",
   },
+  aiProgressWrap: { marginHorizontal: 20, marginTop: 6, marginBottom: 2, gap: 5 },
+  aiProgressTop: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  aiProgressPct: { color: theme.text, fontSize: 12, fontWeight: "700" as const, fontVariant: ["tabular-nums"] },
+  aiProgressTrack: { height: 4, borderRadius: 2, backgroundColor: theme.border, overflow: "hidden" },
+  aiProgressFill: { height: 4, borderRadius: 2, backgroundColor: theme.accent },
   autoEditRow: {
     flexDirection: "row",
     alignItems: "center",
