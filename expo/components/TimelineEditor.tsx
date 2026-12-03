@@ -38,7 +38,9 @@ const CLIP_TOP = (TIMELINE_H - CLIP_H) / 2;
 const PLAYHEAD_ZONE = 44;
 const CLIP_GAP = 0;
 const MIN_CLIP_PX = 20;
-const EDGE_PAD = 20;
+// The strip's padding at each end: HALF the timeline's width (set on layout), so the fixed centre playhead can sit
+// over the very first and the very last frame (CapCut / TikTok: you drag the timeline under the playhead).
+let EDGE_PAD = 20;
 const TRIM_HANDLE_W = 32;
 const MIN_TRIM_MS = 200;
 const LONG_PRESS_MS = 400;
@@ -83,6 +85,10 @@ interface TimelineEditorProps {
   onTrimRelease?: () => void;
   /** While a handle is dragged: the frame of `sourceUri` at `sourceMs` is shown in the preview; null ends it. */
   onScrub?: (sourceMs: number | null, sourceUri?: string) => void;
+  /** The creator started dragging the timeline under the playhead (playback should stop). */
+  onScrubStart?: () => void;
+  /** Playing: the strip glides between position updates (they come ~5 times a second). */
+  playing?: boolean;
   /** Called when the user taps empty space to deselect and preview the full timeline */
   onDeselectAndPreview?: () => void;
   /** Called when the user reorders a clip via long-press drag */
@@ -280,6 +286,8 @@ export default function TimelineEditor({
   onClipUpdate,
   onTrimRelease,
   onScrub,
+  onScrubStart,
+  playing = false,
   onDeselectAndPreview,
   onReorderClips,
   markers,
@@ -323,6 +331,7 @@ export default function TimelineEditor({
   const zoomRef = useRef(1);
   const scrollRef = useRef<ScrollView>(null);
   const containerW = useRef(1);
+  const [stripW, setStripW] = useState(0);
 
   // scrollX as state so overlays re-render
   const [scrollX, setScrollX] = useState(0);
@@ -384,10 +393,10 @@ export default function TimelineEditor({
 
   // ── Layouts ──────────────────────────────────────────────────────────────
   // zoom is a dependency: the layout is in pixels
-  const layouts = useMemo(() => buildClipLayouts(clips), [clips, zoom]);
+  const layouts = useMemo(() => buildClipLayouts(clips), [clips, zoom, stripW]);
   const contentW = useMemo(
     () => Math.max(EDGE_PAD + msToPx(totalDurationMs) + EDGE_PAD, 400),
-    [totalDurationMs, zoom],
+    [totalDurationMs, zoom, stripW],
   );
 
   const selectedLayout = useMemo(
@@ -399,7 +408,7 @@ export default function TimelineEditor({
   // operations (which change totalDurationMs) never shift the playhead
   const playheadPx = useMemo(
     () => EDGE_PAD + clamp(msToPx(positionMs), 0, msToPx(totalDurationMs)),
-    [positionMs, totalDurationMs, zoom],
+    [positionMs, totalDurationMs, zoom, stripW],
   );
 
   // ── Drop target indicator position ───────────────────────────────────────
@@ -436,42 +445,43 @@ export default function TimelineEditor({
     return layouts[targetIdx]!.leftPx - 1;
   }, [dropTargetIdx, dragState, layouts]);
 
-  // ── Auto-scroll playhead into view ────────────────────────────────────────
+  // ── The playhead stays in the CENTRE; the strip follows it (CapCut / TikTok) ─────────────────────────────────
+  // Scroll x = msToPx(position): the moment under the centre line is the cursor. While the creator drags the strip,
+  // it is not moved from here (the finger leads) and the video follows the finger, paused.
+  const userScrollingRef = useRef(false);
+  const totalDurationMsRef = useRef(totalDurationMs);
+  totalDurationMsRef.current = totalDurationMs;
+  const momentumRef = useRef(false);
+  const endTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastScrubSeekAtRef = useRef(0);
+  const glideBaseRef = useRef({ ms: 0, at: 0 });
   useEffect(() => {
-    if (
-      isDraggingPlayhead ||
-      isTrimming ||
-      dragState ||
-      !scrollRef.current ||
-      containerW.current < 100
-    )
-      return;
-    const pw = playheadPx;
-    const sx = scrollXRef.current;
-    const cw = containerW.current;
-    const margin = 60;
-    if (pw < sx + margin || pw > sx + cw - margin) {
-      scrollRef.current.scrollTo({
-        x: clamp(pw - cw / 2, 0, contentW - cw),
-        animated: true,
-      });
-    }
-  }, [playheadPx, isDraggingPlayhead, isTrimming, dragState, contentW]);
-
-  // Auto-scroll to selected clip
+    glideBaseRef.current = { ms: positionMs, at: Date.now() };
+    if (userScrollingRef.current || isTrimming || dragState || !scrollRef.current || containerW.current < 100) return;
+    if (playing) return; // the glide loop below moves it
+    const x = clamp(msToPx(positionMs), 0, msToPx(totalDurationMs));
+    if (Math.abs(x - scrollXRef.current) < 0.5) return;
+    scrollRef.current.scrollTo({ x, animated: false });
+    scrollXRef.current = x;
+  }, [positionMs, totalDurationMs, isTrimming, dragState, contentW, zoom, stripW, playing]);
+  // While playing: every frame, the strip is at the last reported position plus the time since (never more than
+  // 300 ms ahead of it, so a stall does not run away), so it glides instead of stepping 5 times a second.
   useEffect(() => {
-    if (!selectedLayout || !scrollRef.current || containerW.current < 100 || dragState)
-      return;
-    const cx = selectedLayout.leftPx + selectedLayout.widthPx / 2;
-    const cw = containerW.current;
-    const sx = scrollXRef.current;
-    if (cx < sx + 20 || cx > sx + cw - 20) {
-      scrollRef.current.scrollTo({
-        x: clamp(cx - cw / 2, 0, contentW - cw),
-        animated: true,
-      });
-    }
-  }, [selectedLayout, contentW, dragState]);
+    if (!playing || isTrimming || dragState) return;
+    let raf = 0;
+    const tick = () => {
+      raf = requestAnimationFrame(tick);
+      if (userScrollingRef.current || !scrollRef.current || containerW.current < 100) return;
+      const b = glideBaseRef.current;
+      const ms = b.ms + Math.min(300, Date.now() - b.at);
+      const x = clamp(msToPx(ms), 0, msToPx(totalDurationMsRef.current));
+      if (Math.abs(x - scrollXRef.current) < 0.3) return;
+      scrollRef.current.scrollTo({ x, animated: false });
+      scrollXRef.current = x;
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [playing, isTrimming, dragState]);
 
   // ── Stable refs ──────────────────────────────────────────────────────────
   const onSeekRef = useRef(onSeek);
@@ -482,6 +492,41 @@ export default function TimelineEditor({
   const onReorderClipsRef = useRef(onReorderClips);
   const selectedLayoutRef = useRef(selectedLayout);
   useEffect(() => { onSeekRef.current = onSeek; }, [onSeek]);
+  const onScrubStartRef = useRef(onScrubStart);
+  onScrubStartRef.current = onScrubStart;
+
+  // Dragging the strip: playback stops, the video follows the finger (a seek every ~60 ms), the last spot is exact.
+  const handleUserScrollBegin = useCallback(() => {
+    if (endTimerRef.current) clearTimeout(endTimerRef.current);
+    userScrollingRef.current = true;
+    momentumRef.current = false;
+    onScrubStartRef.current?.();
+  }, []);
+  const handleUserScroll = useCallback((x: number) => {
+    if (!userScrollingRef.current) return;
+    const now = Date.now();
+    if (now - lastScrubSeekAtRef.current < 60) return;
+    lastScrubSeekAtRef.current = now;
+    onSeekRef.current(Math.max(0, pxToMs(x)));
+  }, []);
+  const handleUserScrollEnd = useCallback(() => {
+    if (endTimerRef.current) clearTimeout(endTimerRef.current);
+    if (!userScrollingRef.current) return;
+    momentumRef.current = false;
+    onSeekRef.current(Math.max(0, pxToMs(scrollXRef.current)));
+    userScrollingRef.current = false;
+  }, []);
+  const handleMomentumBegin = useCallback(() => {
+    if (endTimerRef.current) clearTimeout(endTimerRef.current);
+    momentumRef.current = true;
+  }, []);
+  const handleUserScrollEndDrag = useCallback(() => {
+    // no momentum coming: the drag ended where the finger let go
+    if (endTimerRef.current) clearTimeout(endTimerRef.current);
+    endTimerRef.current = setTimeout(() => {
+      if (!momentumRef.current) handleUserScrollEnd();
+    }, 120);
+  }, [handleUserScrollEnd]);
   useEffect(() => { onSelectClipRef.current = onSelectClip; }, [onSelectClip]);
   useEffect(() => { onClipUpdateRef.current = onClipUpdate; }, [onClipUpdate]);
   useEffect(() => { onTrimReleaseRef.current = onTrimRelease; }, [onTrimRelease]);
@@ -978,7 +1023,8 @@ export default function TimelineEditor({
   }, [selectedLayout, scrollX]);
 
   // ── Render ────────────────────────────────────────────────────────────────
-  const playheadScreen = playheadPx - scrollX;
+  // the playhead is fixed in the centre (the strip moves under it)
+  const playheadScreen = stripW > 0 ? stripW / 2 : playheadPx - scrollX;
 
   // Drag visuals: dragged clip overlay, ghost, and drop indicator
   const draggedClipScreen = useMemo(() => {
@@ -1070,10 +1116,19 @@ export default function TimelineEditor({
           bounces={false}
           scrollEventThrottle={16}
           decelerationRate="fast"
-          onScroll={(e) => setScrollX(e.nativeEvent.contentOffset.x)}
+          onScroll={(e) => {
+            setScrollX(e.nativeEvent.contentOffset.x);
+            handleUserScroll(e.nativeEvent.contentOffset.x);
+          }}
           onLayout={(e) => {
             containerW.current = e.nativeEvent.layout.width;
+            EDGE_PAD = Math.max(20, Math.round(e.nativeEvent.layout.width / 2));
+            setStripW(e.nativeEvent.layout.width);
           }}
+          onScrollBeginDrag={handleUserScrollBegin}
+          onScrollEndDrag={handleUserScrollEndDrag}
+          onMomentumScrollBegin={handleMomentumBegin}
+          onMomentumScrollEnd={handleUserScrollEnd}
           scrollEnabled={!isDraggingPlayhead && !isTrimming && !dragState && !pinching}
         >
           <View
@@ -1294,8 +1349,7 @@ export default function TimelineEditor({
           styles.playheadOverlay,
           { left: playheadScreen - PLAYHEAD_ZONE / 2 },
         ]}
-        pointerEvents={dragState ? "none" : "auto"}
-        {...playheadPan.panHandlers}
+        pointerEvents="none"
       >
         <View style={styles.playheadLine} />
         <View

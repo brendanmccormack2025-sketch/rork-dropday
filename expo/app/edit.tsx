@@ -5363,6 +5363,8 @@ export default function EditScreen() {
             activeClipIndex={activeIndex}
             selectedClipId={selectedClipId}
             onSeek={handleSeekAny}
+            onScrubStart={() => setIsPlaying(false)}
+            playing={isPlaying}
             onSelectClip={handleSelectClip}
             onClipUpdate={handleClipUpdate}
             onTrimRelease={handleTrimRelease}

@@ -30,3 +30,11 @@ assert.deepEqual([clampZoom(0.5), clampZoom(3), clampZoom(20), clampZoom(NaN)], 
 assert.match(tl, /<GestureDetector gesture=\{pinch\}>/, "the timeline can be pinched");
 assert.match(tl, /return Math\.max\(end - start, \(MIN_CLIP_PX \/ PX_PER_SEC\) \* 1000\);/, "clip lengths never depend on the zoom");
 console.log("tap-to-seek: zoom checks passed");
+// drag the timeline under a fixed centre playhead (CapCut / TikTok)
+assert.match(tl, /EDGE_PAD = Math\.max\(20, Math\.round\(e\.nativeEvent\.layout\.width \/ 2\)\)/, "half-width padding: every frame can sit under the centre");
+assert.match(tl, /const playheadScreen = stripW > 0 \? stripW \/ 2/, "the playhead is fixed in the centre");
+assert.match(tl, /onScrollBeginDrag=\{handleUserScrollBegin\}/, "dragging the strip is scrubbing");
+assert.match(tl, /onSeekRef\.current\(Math\.max\(0, pxToMs\(x\)\)\)/, "the video follows the finger");
+assert.match(edit, /onScrubStart=\{\(\) => setIsPlaying\(false\)\}/, "dragging the strip stops playback");
+assert.match(tl, /const ms = b\.ms \+ Math\.min\(300, Date\.now\(\) - b\.at\)/, "while playing the strip glides");
+console.log("tap-to-seek: drag-the-timeline checks passed");
