@@ -24,7 +24,7 @@ export default function OnboardingContacts() {
 
   const finish = () => {
     if (user?.id) void AsyncStorage.setItem(contactsPromptKey(user.id), "1").catch(() => {});
-    router.replace("/(tabs)");
+    router.replace("/tutorial" as never);   // then "How Tryal works"
   };
   const allow = async () => {
     if (!user?.id) return finish();

@@ -43,6 +43,7 @@ import { UserBlocksProvider } from "@/hooks/useUserBlocks";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { isContactsAvailable, isContactsEnabled, syncContactsIfDue } from "@/lib/contacts";
 import { needsUsername } from "@/lib/usernameStep";
+import { tutorialKey } from "@/lib/tutorial";
 import { supabase } from "@/lib/supabase";
 import { redeemPendingInvite } from "@/lib/invite";
 import { setPerfScreen, startPerfWatch } from "@/lib/perfWatch";
@@ -130,7 +131,10 @@ function AuthGate({ children }: { children: React.ReactNode }) {
       // accounts made before the contacts step existed: shown once, if contacts are not on yet
       if (!contactsSeen && isContactsAvailable() && !(await isContactsEnabled(id).catch(() => false))) {
         router.push("/onboarding-contacts" as never);
+        return;
       }
+      // "How Tryal works", once per account (accounts made before it existed see it on their next open)
+      if (!(await AsyncStorage.getItem(tutorialKey(id)).catch(() => "1"))) router.push("/tutorial" as never);
     }, () => {});
     // A new account from Sign in with Apple picks its username first (it has a placeholder); then the optional phone
     // number step (typed, no SMS: it is what lets contacts recognise you) and the contacts step.

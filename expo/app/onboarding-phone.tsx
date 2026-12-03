@@ -25,7 +25,7 @@ export default function OnboardingPhone() {
     if (user?.id) await AsyncStorage.setItem(phonePromptKey(user.id), "1").catch(() => {});
     // next: contacts, unless this build has no contacts module or they are already on
     const askContacts = !!user?.id && isContactsAvailable() && !(await isContactsEnabled(user.id).catch(() => false));
-    router.replace((askContacts ? "/onboarding-contacts" : "/(tabs)") as never);
+    router.replace((askContacts ? "/onboarding-contacts" : "/tutorial") as never);
   };
   const save = async () => {
     setBusy(true);
