@@ -124,7 +124,7 @@ const read = (p) => readFileSync(new URL(p, import.meta.url), "utf8");
   const { readFileSync: rf } = await import("node:fs");
   const ov = rf(new URL("../components/OverlayText.tsx", import.meta.url), "utf8");
   const ed = rf(new URL("../components/TextOverlayEditor.tsx", import.meta.url), "utf8");
-  ok("the feed / Preview overlay and the editor field both move the words, not the box", /textShiftY=\{layout\.fontSize \* TEXT_OPTICAL_SHIFT_EM\}/.test(ov) && /top: padY \+ shiftY, bottom: padY - shiftY/.test(ed));
+  ok("the finished overlay moves the words, not the box; the editor field (already low on iOS) does not, so descenders stay inside", /textShiftY=\{layout\.fontSize \* TEXT_OPTICAL_SHIFT_EM\}/.test(ov) && /top: padY, bottom: padY, color/.test(ed) && !/shiftY/.test(ed));
 }
 console.log(failed ? `\n${failed} failed` : "\nall passed");
 process.exit(failed ? 1 : 0);
