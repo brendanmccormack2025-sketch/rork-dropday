@@ -64,6 +64,7 @@
             "./node_modules/@expo-google-fonts/montserrat/800ExtraBold/Montserrat_800ExtraBold.ttf",
             "./node_modules/@expo-google-fonts/montserrat/700Bold/Montserrat_700Bold.ttf",
             "./node_modules/@expo-google-fonts/tiktok-sans/700Bold/TikTokSans_700Bold.ttf",
+            "./node_modules/@expo-google-fonts/tiktok-sans/600SemiBold/TikTokSans_600SemiBold.ttf",
             "./node_modules/@expo-google-fonts/anton/400Regular/Anton_400Regular.ttf",
             "./node_modules/@expo-google-fonts/archivo-black/400Regular/ArchivoBlack_400Regular.ttf",
             "./node_modules/@expo-google-fonts/poppins/600SemiBold/Poppins_600SemiBold.ttf",

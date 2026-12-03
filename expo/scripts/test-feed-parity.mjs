@@ -121,7 +121,7 @@ function ok(name, cond) { eq(name, !!cond, true); }
   }
   const l = textLayout(26, 390);
   eq("two lines are two line heights plus the same padding", textBoxHeight("one\ntwo", l), 2 * l.lineHeight + 2 * l.padY);
-  ok("padding is wider across (0.6 em) than down (0.35 em), like captions", near(l.padX / l.padY, 0.6 / 0.35));
+  ok("padding is wider across (0.42 em) than down (0.16 em), like captions (snug Reels / TikTok boxes)", near(l.padX / l.padY, 0.42 / 0.16));
   // New overlays start clear of the feed's logo and bell.
   const frameW = 195, frameH = 422;
   const z = safeZones(frameW, frameH, 390, 47);

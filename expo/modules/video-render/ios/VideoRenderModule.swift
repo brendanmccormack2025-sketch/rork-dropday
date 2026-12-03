@@ -83,7 +83,7 @@ private final class RenderState {
 // files are registered; the expo-font plugin lists them in the app (UIAppFonts), and this registers any that are in the
 // bundle but not yet known, so a render never depends on the order things start in.
 private let bundledFontNames: [String] = [
-  "TikTokSans-Bold", "Anton-Regular", "ArchivoBlack-Regular", "Montserrat-Bold", "Montserrat-ExtraBold",
+  "TikTokSans-Bold", "TikTokSans-SemiBold", "Anton-Regular", "ArchivoBlack-Regular", "Montserrat-Bold", "Montserrat-ExtraBold",
   "Poppins-SemiBold", "PermanentMarker-Regular", "Caveat-Bold", "DMSerifDisplay-Regular", "SpaceGrotesk-Bold",
 ]
 

@@ -39,8 +39,8 @@ export const STROKE_SIZES: StrokeSize[] = ["thin", "medium", "thick"];
 /** How far the outline reaches beyond the letters, as a fraction of the font size. */
 export const STROKE_EM: Record<StrokeSize, number> = { thin: 0.035, medium: 0.065, thick: 0.1 };
 
-/** The font size (before pinch) of a new text: a little bigger than the old default of 26. */
-export const NEW_TEXT_FONT_SIZE = 30;
+/** The font size (before pinch) of a new text: Reels / TikTok size (it was 30, too big once typed). */
+export const NEW_TEXT_FONT_SIZE = 22;
 
 /** The fields of an overlay that make its look. All optional on the stored overlay: absent = an older look. */
 export type TextAppearance = {
@@ -62,16 +62,16 @@ export type TextAppearance = {
 
 export type EditorAppearance = Required<Omit<TextAppearance, "look">>;
 
-/** What a new text starts as: TikTok Sans, white, a thin black outline, a soft shadow, no background. */
+/** What a new text starts as: the Reels / TikTok look, Classic black on a white rounded box per line, no outline, no shadow. */
 export const NEW_TEXT_APPEARANCE: EditorAppearance = {
   fontId: DEFAULT_TEXT_FONT_ID,
-  color: "#FFFFFF",
-  outline: true,
+  color: "#000000",
+  outline: false,
   outlineColor: "#000000",
   stroke: "thin",
-  shadow: true,
-  background: false,
-  bgColor: "#000000",
+  shadow: false,
+  background: true,
+  bgColor: "#FFFFFF",
 };
 
 /** The older background presets some stored overlays still have. */
@@ -210,6 +210,8 @@ export type ShadowSpec = {
  */
 export function shadowOf(a: ResolvedAppearance, fontSize: number, unit = 1): ShadowSpec | null {
   if (!a.shadow) return null;
+  // Text on a box never gets a shadow (Reels / TikTok draw it flat): a shadow there only smudged the letters.
+  if (a.boxColor) return null;
   if (a.stroke) {
     return { kind: "layer", color: "#000000", opacity: OUTLINE_SHADOW.opacity, radius: fontSize * OUTLINE_SHADOW.radiusEm, offsetY: fontSize * OUTLINE_SHADOW.offsetYEm };
   }

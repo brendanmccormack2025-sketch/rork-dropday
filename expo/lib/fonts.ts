@@ -25,6 +25,8 @@ export const TEXT_FONT_FAMILY = "Montserrat_700Bold";
 
 /** The offered fonts, in the order of the chips. */
 export const TEXT_FONTS: TextFont[] = [
+  // "Classic": the look of the text on Instagram Reels and TikTok (a semibold grotesque; TikTok Sans SemiBold, OFL)
+  { id: "reels", label: "Classic", family: "TikTokSans_600SemiBold", psName: "TikTokSans-SemiBold", widthFactor: 1.0 },
   { id: "tiktok-sans", label: "TikTok Sans", family: "TikTokSans_700Bold", psName: "TikTokSans-Bold", widthFactor: 1.04 },
   { id: "anton", label: "Anton", family: "Anton_400Regular", psName: "Anton-Regular", widthFactor: 0.72 },
   { id: "archivo-black", label: "Archivo Black", family: "ArchivoBlack_400Regular", psName: "ArchivoBlack-Regular", widthFactor: 1.12 },
@@ -37,7 +39,7 @@ export const TEXT_FONTS: TextFont[] = [
 ];
 
 /** The font of every new text overlay, and (where the build can burn it in) of captions. */
-export const DEFAULT_TEXT_FONT_ID = "tiktok-sans";
+export const DEFAULT_TEXT_FONT_ID = "reels";
 /** The font of a text made before fonts could be chosen (and the fallback for anything unknown or not loaded). */
 export const LEGACY_TEXT_FONT_ID = "montserrat";
 

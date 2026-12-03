@@ -69,7 +69,8 @@ function checkLayout(name, ov) {
     if (outline) {
       if (s.outlineColor !== "#112233" || !near(s.outlineWidth, STROKE_EM[outline] * s.fontSize)) fail(`outline ${outline}`);
     } else if (s.outlineColor || s.outlineWidth) fail("outline off must carry no outline keys");
-    if (shadow) {
+    if (shadow && !bg.background) {
+      // text on a box is drawn flat (Reels / TikTok): no shadow there
       if (!s.textShadow) fail("shadow on but no textShadow");
       else if (outline) { if (!(near(s.textShadow.radius, s.fontSize * OUTLINE_SHADOW.radiusEm) && near(s.textShadow.offsetY, s.fontSize * OUTLINE_SHADOW.offsetYEm) && s.textShadow.opacity === OUTLINE_SHADOW.opacity)) fail("outline shadow numbers"); }
       else if (!(near(s.textShadow.radius, (s.fontSize * 0.14) / 2) && near(s.textShadow.offsetY, s.fontSize * 0.05) && s.textShadow.opacity === 0.6)) fail("text shadow numbers");

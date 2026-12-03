@@ -25,6 +25,7 @@ import { Montserrat_700Bold } from "@expo-google-fonts/montserrat/700Bold";
 import { Montserrat_800ExtraBold } from "@expo-google-fonts/montserrat/800ExtraBold";
 // Text overlay fonts (lib/fonts.ts), one weight each, all SIL Open Font License.
 import { TikTokSans_700Bold } from "@expo-google-fonts/tiktok-sans/700Bold";
+import { TikTokSans_600SemiBold } from "@expo-google-fonts/tiktok-sans/600SemiBold";
 import { Anton_400Regular } from "@expo-google-fonts/anton/400Regular";
 import { ArchivoBlack_400Regular } from "@expo-google-fonts/archivo-black/400Regular";
 import { Poppins_600SemiBold } from "@expo-google-fonts/poppins/600SemiBold";
@@ -348,6 +349,7 @@ export default function RootLayout() {
     Montserrat_700Bold,
     Montserrat_800ExtraBold,
     TikTokSans_700Bold,
+    TikTokSans_600SemiBold,
     Anton_400Regular,
     ArchivoBlack_400Regular,
     Poppins_600SemiBold,

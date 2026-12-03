@@ -29,7 +29,7 @@ const EMBEDDED = CAPTION_FONTS.map((f) => f.fontName).filter(Boolean);
 eq("fonts: id -> iOS PostScript name (system heavy for trial)", CAPTION_FONTS.map((f) => [f.id, f.fontName]), [
   ["classic", "Montserrat-ExtraBold"], ["trial", null], ["avenir", "AvenirNext-Heavy"], ["futura", "Futura-Bold"], ["condensed", "HelveticaNeue-CondensedBlack"], ["serif", "Georgia-Bold"], ["typewriter", "AmericanTypewriter-Bold"],
   // the Google Fonts of the text overlays: burned in once the build embeds them (1.0.5)
-  ["tiktok-sans", "TikTokSans-Bold"], ["anton", "Anton-Regular"], ["archivo-black", "ArchivoBlack-Regular"], ["poppins", "Poppins-SemiBold"], ["marker", "PermanentMarker-Regular"], ["caveat", "Caveat-Bold"], ["dm-serif", "DMSerifDisplay-Regular"], ["space-grotesk", "SpaceGrotesk-Bold"],
+  ["reels", "TikTokSans-SemiBold"], ["tiktok-sans", "TikTokSans-Bold"], ["anton", "Anton-Regular"], ["archivo-black", "ArchivoBlack-Regular"], ["poppins", "Poppins-SemiBold"], ["marker", "PermanentMarker-Regular"], ["caveat", "Caveat-Bold"], ["dm-serif", "DMSerifDisplay-Regular"], ["space-grotesk", "SpaceGrotesk-Bold"],
 ]);
 const PALETTE_ROWS = [["white", "#FFFFFF"], ["black", "#000000"], ["red", "#E8291C"], ["yellow", "#FFD400"], ["orange", "#FF8A1F"], ["green", "#1FC45A"], ["teal", "#14B8A6"], ["blue", "#1E5BFF"], ["purple", "#8B5CF6"], ["pink", "#FF5FA8"], ["grey", "#8E8E93"]];
 eq("backgrounds: the shared palette, the two semi-transparent ones, then None", CAPTION_BACKGROUNDS.map((b) => [b.id, b.color]), [...PALETTE_ROWS, ["black-60", "#00000099"], ["white-60", "#FFFFFF99"], ["none", null]]);

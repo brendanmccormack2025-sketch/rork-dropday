@@ -31,14 +31,14 @@ const require = createRequire(import.meta.url);
 
 // ── 1. the fonts ──
 {
-  eq("nine fonts, TikTok Sans first", TEXT_FONTS.map((f) => f.id), ["tiktok-sans", "anton", "archivo-black", "montserrat", "poppins", "marker", "caveat", "dm-serif", "space-grotesk"]);
-  eq("TikTok Sans is the default; Montserrat stays the font of older texts", [DEFAULT_TEXT_FONT_ID, LEGACY_TEXT_FONT_ID], ["tiktok-sans", "montserrat"]);
+  eq("ten fonts, Classic (Reels / TikTok look, TikTok Sans SemiBold) first", TEXT_FONTS.map((f) => f.id), ["reels", "tiktok-sans", "anton", "archivo-black", "montserrat", "poppins", "marker", "caveat", "dm-serif", "space-grotesk"]);
+  eq("Classic is the default; Montserrat stays the font of older texts", [DEFAULT_TEXT_FONT_ID, LEGACY_TEXT_FONT_ID], ["reels", "montserrat"]);
   eq("TikTok Sans Bold family and PostScript name", [textFont("tiktok-sans").family, textFont("tiktok-sans").psName], ["TikTokSans_700Bold", "TikTokSans-Bold"]);
-  eq("families and PostScript names are unique", [new Set(TEXT_FONTS.map((f) => f.family)).size, new Set(TEXT_FONTS.map((f) => f.psName)).size], [9, 9]);
+  eq("families and PostScript names are unique", [new Set(TEXT_FONTS.map((f) => f.family)).size, new Set(TEXT_FONTS.map((f) => f.psName)).size], [10, 10]);
   eq("Montserrat's PostScript name is the one the caption renderer already embeds", textFont("montserrat").psName, TEXT_FONT_NAME);
   const layout = read("../app/_layout.tsx");
   const imports = [...layout.matchAll(/from "(@expo-google-fonts\/[^"]+)"/g)].map((m) => m[1]);
-  ok("every font is imported one weight at a time", imports.length === 15 && imports.every((i) => /^@expo-google-fonts\/[a-z-]+\/\d{3}[A-Za-z]+$/.test(i)));
+  ok("every font is imported one weight at a time", imports.length === 16 && imports.every((i) => /^@expo-google-fonts\/[a-z-]+\/\d{3}[A-Za-z]+$/.test(i)));
   ok("every imported font file exists", imports.every((i) => { try { require.resolve(i); return true; } catch { return false; } }));
   ok("TikTok Sans Bold is among them", imports.includes("@expo-google-fonts/tiktok-sans/700Bold"));
   eq("a font that is not loaded falls back to Montserrat Bold", [textFontFamily("anton", () => false), textFontFamily("anton", () => true), textFontFamily("nope")], [TEXT_FONT_FAMILY, "Anton_400Regular", TEXT_FONT_FAMILY]);
@@ -58,16 +58,16 @@ const require = createRequire(import.meta.url);
 
 // ── 3. defaults and stored fields ──
 {
-  eq("a new text: TikTok Sans, white, thin black outline, soft shadow, no background", NEW_TEXT_APPEARANCE, { fontId: "tiktok-sans", color: "#FFFFFF", outline: true, outlineColor: "#000000", stroke: "thin", shadow: true, background: false, bgColor: "#000000" });
+  eq("a new text: the Reels / TikTok look (Classic, black on a white box per line, no outline, no shadow)", NEW_TEXT_APPEARANCE, { fontId: "reels", color: "#000000", outline: false, outlineColor: "#000000", stroke: "thin", shadow: false, background: true, bgColor: "#FFFFFF" });
   eq("editorStateOf(null) is the default", editorStateOf(null), NEW_TEXT_APPEARANCE);
   eq("stroke sizes", [STROKE_SIZES, STROKE_EM], [["thin", "medium", "thick"], { thin: 0.035, medium: 0.065, thick: 0.1 }]);
-  ok("a new text starts at a sensible size", NEW_TEXT_FONT_SIZE >= 24 && NEW_TEXT_FONT_SIZE <= 40);
+  ok("a new text starts at the Reels / TikTok size (smaller than before)", NEW_TEXT_FONT_SIZE >= 18 && NEW_TEXT_FONT_SIZE <= 26);
   const st = { fontId: "poppins", color: "#FFD400", outline: true, outlineColor: "#E8291C", stroke: "thick", shadow: false, background: true, bgColor: "#00000099" };
   eq("the fields survive a round trip through a draft (JSON)", editorStateOf(JSON.parse(JSON.stringify(appearancePatch(st)))), st);
   const r = applyTextEdit([{ id: "a", text: "x", fontSize: 30 }], "a", "hi", st, () => ({}));
   eq("editing an overlay keeps what is not the look, replaces the look", [r.overlays[0].text, r.overlays[0].fontSize, r.overlays[0].bgColor, r.created], ["hi", 30, "#00000099", null]);
   const n = applyTextEdit([], null, "new", NEW_TEXT_APPEARANCE, () => ({ id: "n", text: "", fontSize: 30 }));
-  eq("a new text gets the look", [n.overlays.length, n.created.fontId, n.created.outline, n.created.background], [1, "tiktok-sans", true, false]);
+  eq("a new text gets the look", [n.overlays.length, n.created.fontId, n.created.outline, n.created.background], [1, "reels", false, true]);
   eq("hex input", [parseHexColor("ff00aa"), parseHexColor("#12AB34"), parseHexColor("nope")], ["#FF00AA", "#12AB34", null]);
 }
 
@@ -116,7 +116,7 @@ const BACKGROUNDS = [{ on: false, hex: "#000000" }, ...[...PALETTE, ...TRANSLUCE
     if (r.textColor !== text.hex || (r.boxColor !== null) !== bg.on || (r.stroke !== null) !== (outline !== null) || r.shadow !== shadow) fail("preview (resolveAppearance) differs from the render");
   }
   eq(`overlay matrix: ${n} combinations (9 fonts x 11 colors x 14 backgrounds x 4 outlines x 2 shadows), each independent`, bad.slice(0, 5), []);
-  eq("...and it really covered 9 x 11 x 14 x 4 x 2", n, 9 * 11 * 14 * 4 * 2);
+  eq("...and it really covered 10 x 11 x 14 x 4 x 2", n, 10 * 11 * 14 * 4 * 2);
 }
 {
   const ov = (c) => overlayRenderStyle({ fontSize: 30, ...c }, OUTLINE_CAPS);
@@ -168,7 +168,7 @@ const BACKGROUNDS = [{ on: false, hex: "#000000" }, ...[...PALETTE, ...TRANSLUCE
   eq("choosing an outline size switches the outline on with it", { ...base, ...overlayStroke("thick") }, { ...base, outline: true, stroke: "thick" });
   eq("Text colors change only the text, and the text color and background stay independent", { ...picked, ...overlayPick("text", sw("text", "black")) }, { ...picked, color: "#000000" });
   eq("the shadow is a toggle of its own", [overlayToggleShadow({ ...base, shadow: true }), overlayToggleShadow({ ...base, shadow: false })], [{ shadow: false }, { shadow: true }]);
-  eq("the new text starts with the Outline swatch shown selected and Background on 'none'", [overlaySelected(NEW_TEXT_APPEARANCE, "outline"), overlaySelected(NEW_TEXT_APPEARANCE, "background"), overlaySelected(NEW_TEXT_APPEARANCE, "text")], ["black", "none", "white"]);
+  eq("the new text starts with no outline, a white background and black text", [overlaySelected(NEW_TEXT_APPEARANCE, "outline"), overlaySelected(NEW_TEXT_APPEARANCE, "background"), overlaySelected(NEW_TEXT_APPEARANCE, "text")], ["none", "white", "black"]);
   // existing overlays and drafts map to the new model
   eq("older styles: 'no background' is 'none', a box is its color", [overlaySelected(editorStateOf({ backgroundStyle: "none-white" }), "background"), overlaySelected(editorStateOf({ backgroundStyle: "black-box" }), "background"), overlaySelected(editorStateOf({ backgroundStyle: "white-box" }), "background"), overlaySelected(editorStateOf({ backgroundStyle: "translucent-box" }), "background")], ["none", "black", "white", "custom"]);
   eq("a text made with the first Text button (no look fields) has no outline and no background", [overlaySelected(editorStateOf({}), "outline"), overlaySelected(editorStateOf({}), "background")], ["none", "none"]);
