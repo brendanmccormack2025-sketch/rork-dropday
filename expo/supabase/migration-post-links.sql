@@ -2,40 +2,43 @@
 -- The feed shows it as a tangerine pill above the username and, in the last 4 seconds of the video, as a bigger
 -- spotlight card. Profile links (Instagram, TikTok, YouTube, website) are unchanged.
 --
---   post_links            one row per post: url (https only, no link shorteners), label (<= 24 characters, word
+-- Tables are post_promo_links / post_promo_link_taps: a table called post_links already exists in the live database
+-- (not from this repo) and is left untouched.
+--
+--   post_promo_links      one row per post: url (https only, no link shorteners), label (<= 24 characters, word
 --                         filter), sponsored (shows a "Sponsored" tag). Readable by whoever can read the post (RLS
 --                         goes through posts' own RLS), written only through set_post_link.
 --   set_post_link         the creator sets or removes the link of their own post; a sanctioned account cannot.
 --   post_links_for        the links of a list of posts (the feed asks once per page).
---   post_link_taps        who tapped which link (one row per viewer and post; the creator's own taps never count).
+--   post_promo_link_taps  who tapped which link (one row per viewer and post; the creator's own taps never count).
 --   record_post_link_tap  called by the app on a tap. Taps NEVER count toward the stranger test.
 --   my_post_link_taps     the creator's tap counts for their own posts (Settings -> Analytics).
 --
 -- Idempotent: safe to run again. Runs LAST (after migration-phone-auth.sql).
 
-create table if not exists public.post_links (
+create table if not exists public.post_promo_links (
   post_id    uuid primary key references public.posts (id) on delete cascade,
   url        text not null check (url ~* '^https://[^\s/$.?#][^\s]*$' and length(url) <= 500),
   label      text check (label is null or length(label) <= 24),
   sponsored  boolean not null default false,
   created_at timestamptz not null default now()
 );
-alter table public.post_links enable row level security;
-drop policy if exists post_links_read on public.post_links;
+alter table public.post_promo_links enable row level security;
+drop policy if exists post_promo_links_read on public.post_promo_links;
 -- the post's own RLS decides (known people, testing, unjudged ... are all handled there)
-create policy post_links_read on public.post_links for select
-  using (exists (select 1 from public.posts p where p.id = post_links.post_id));
-revoke insert, update, delete on table public.post_links from anon, authenticated;
-grant select on table public.post_links to authenticated;
+create policy post_promo_links_read on public.post_promo_links for select
+  using (exists (select 1 from public.posts p where p.id = post_promo_links.post_id));
+revoke insert, update, delete on table public.post_promo_links from anon, authenticated;
+grant select on table public.post_promo_links to authenticated;
 
-create table if not exists public.post_link_taps (
+create table if not exists public.post_promo_link_taps (
   post_id    uuid not null references public.posts (id) on delete cascade,
   user_id    uuid not null references auth.users (id) on delete cascade,
   created_at timestamptz not null default now(),
   primary key (post_id, user_id)
 );
-alter table public.post_link_taps enable row level security;
-revoke all on table public.post_link_taps from anon, authenticated;
+alter table public.post_promo_link_taps enable row level security;
+revoke all on table public.post_promo_link_taps from anon, authenticated;
 
 -- link shorteners hide where a link goes: refused
 create or replace function public.post_link_host_blocked(p_url text)
@@ -68,7 +71,7 @@ begin
     raise exception 'Your account cannot do this right now.' using errcode = '42501';
   end if;
   if u = '' then
-    delete from public.post_links where post_id = p_post_id;
+    delete from public.post_promo_links where post_id = p_post_id;
     return;
   end if;
   if u !~* '^https://[^\s/$.?#][^\s]*$' or length(u) > 500 then
@@ -81,20 +84,20 @@ begin
     raise exception 'Keep the label to 24 characters.' using errcode = '22023';
   end if;
   perform public.text_check(l);
-  insert into public.post_links (post_id, url, label, sponsored)
+  insert into public.post_promo_links (post_id, url, label, sponsored)
   values (p_post_id, u, l, coalesce(p_sponsored, false))
   on conflict (post_id) do update set url = excluded.url, label = excluded.label, sponsored = excluded.sponsored;
 end;
 $$;
 
--- invoker: the reader's own RLS on post_links (and so on posts) applies
+-- invoker: the reader's own RLS on post_promo_links (and so on posts) applies
 create or replace function public.post_links_for(p_ids uuid[])
 returns table (post_id uuid, url text, label text, sponsored boolean)
 language sql
 stable
 set search_path = public
 as $$
-  select l.post_id, l.url, l.label, l.sponsored from public.post_links l where l.post_id = any (p_ids);
+  select l.post_id, l.url, l.label, l.sponsored from public.post_promo_links l where l.post_id = any (p_ids);
 $$;
 
 create or replace function public.record_post_link_tap(p_post_id uuid)
@@ -109,7 +112,7 @@ begin
   if me is null then return; end if;
   -- only a post this viewer can see, never the creator's own
   if not exists (select 1 from public.posts p where p.id = p_post_id and p.user_id <> me) then return; end if;
-  insert into public.post_link_taps (post_id, user_id) values (p_post_id, me) on conflict do nothing;
+  insert into public.post_promo_link_taps (post_id, user_id) values (p_post_id, me) on conflict do nothing;
 end;
 $$;
 
@@ -121,7 +124,7 @@ security definer
 set search_path = public
 as $$
   select t.post_id, count(*)::int
-  from public.post_link_taps t
+  from public.post_promo_link_taps t
   join public.posts p on p.id = t.post_id and p.user_id = auth.uid()
   where p_ids is null or t.post_id = any (p_ids)
   group by t.post_id;
@@ -135,3 +138,6 @@ grant execute on function public.set_post_link(uuid, text, text, boolean) to aut
 grant execute on function public.record_post_link_tap(uuid) to authenticated;
 grant execute on function public.my_post_link_taps(uuid[]) to authenticated;
 grant execute on function public.post_links_for(uuid[]) to authenticated;
+
+-- the API sees the new functions right away
+notify pgrst, 'reload schema';

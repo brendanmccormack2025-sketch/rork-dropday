@@ -438,6 +438,8 @@ if (!BIN) {
 
       // ── 10. POST LINKS (migration-post-links.sql): one promo link per post, read like the post, taps never in the test ──
       {
+        // the live database already has an unrelated table called post_links: it must be left alone
+        Q("create table if not exists public.post_links (id bigint primary key, something text)");
         const pl = join(sqlDir, "migration-post-links.sql");
         const pl1 = psqlFile("t", pl), pl2 = psqlFile("t", pl);
         if (/ERROR/.test(pl1.stderr + pl2.stderr)) console.log((pl1.stderr + pl2.stderr).split("\n").filter((l) => /ERROR/.test(l)).slice(0, 8).join("\n"));
@@ -451,19 +453,20 @@ if (!BIN) {
         ok("a link shortener is refused", !setLink(1, 88, "https://bit.ly/xyz").ok);
         ok("a label over 24 characters is refused", !setLink(1, 88, "https://shop.example", "x".repeat(25)).ok);
         ok("a label with a filtered word is refused", !setLink(1, 88, "https://shop.example", "kys").ok);
-        eq("the first link is kept", q(`select url||'|'||label||'|'||sponsored from public.post_links where post_id='${P(88)}'`), "https://youtube.com/watch?v=abc123|My full story|true");
+        eq("the first link is kept", q(`select url||'|'||label||'|'||sponsored from public.post_promo_links where post_id='${P(88)}'`), "https://youtube.com/watch?v=abc123|My full story|true");
         const links = (uid) => as(U(uid), `select count(*) from public.post_links_for(array['${P(88)}']::uuid[])`).out;
         eq("a stranger who can see the post sees its link; a phone contact (who cannot see it) does not", [links(6), links(2)], ["1", "0"]);
-        ok("apps cannot write links directly", !as(U(1), `insert into public.post_links (post_id, url) values ('${P(88)}', 'https://x.example')`).ok);
+        ok("apps cannot write links directly", !as(U(1), `insert into public.post_promo_links (post_id, url) values ('${P(88)}', 'https://x.example')`).ok);
         as(U(6), `select public.record_post_link_tap('${P(88)}')`); as(U(6), `select public.record_post_link_tap('${P(88)}')`);
         as(U(7), `select public.record_post_link_tap('${P(88)}')`); as(U(1), `select public.record_post_link_tap('${P(88)}')`);
         eq("taps: one per viewer, the creator's own never count", as(U(1), `select taps from public.my_post_link_taps(array['${P(88)}']::uuid[])`).out, "2");
         eq("only the creator reads the taps", as(U(6), `select count(*) from public.my_post_link_taps(null)`).out, "0");
         ok("taps never touch the verdict (no score rows from a tap)", q(`select count(*) from public.trial_post_scores('${P(88)}')`) === "0");
-        ok("removing the link", setLink(1, 88, "").ok && q(`select count(*) from public.post_links where post_id='${P(88)}'`) === "0");
+        ok("removing the link", setLink(1, 88, "").ok && q(`select count(*) from public.post_promo_links where post_id='${P(88)}'`) === "0");
         setLink(1, 88, "https://shop.example/hoodie");
         Q(`delete from public.posts where id='${P(88)}'`);
-        eq("a deleted post takes its link and taps with it", q(`select (select count(*) from public.post_links where post_id='${P(88)}')||','||(select count(*) from public.post_link_taps where post_id='${P(88)}')`), "0,0");
+        eq("the unrelated post_links table is untouched", q("select string_agg(column_name, ',' order by ordinal_position) from information_schema.columns where table_schema='public' and table_name='post_links'"), "id,something");
+        eq("a deleted post takes its link and taps with it", q(`select (select count(*) from public.post_promo_links where post_id='${P(88)}')||','||(select count(*) from public.post_promo_link_taps where post_id='${P(88)}')`), "0,0");
       }
 
       ok("the new internals are not callable by apps", ["trial_is_supporter(gen_random_uuid(), gen_random_uuid())", "trial_supporter_creators(gen_random_uuid())", "trial_is_fan(gen_random_uuid(), gen_random_uuid())", "chat_check_stranger(gen_random_uuid(), gen_random_uuid())"].every((f) => !as(U(6), `select public.${f}`).ok));

@@ -82,7 +82,7 @@ export type Post = {
    * still climbing, stopped ('peaked') or passed the last round ('top'). Only on feed posts. */
   climb_round?: number | null;
   climb_status?: "climbing" | "peaked" | "top" | null;
-  /** The post's promo link (post_links; the feed fetches it per page, a new post carries its own). */
+  /** The post's promo link (post_promo_links; the feed fetches it per page, a new post carries its own). */
   link?: { url: string; label: string | null; sponsored: boolean } | null;
   /** Set by get_feed_engine on a Spotlight post the viewer is eligible for (the label is "Spotlight · <category>"); never stored. */
   spotlight_category?: string | null;
@@ -2120,7 +2120,7 @@ export const [PostsProvider, usePosts] = createContextHook(() => {
         throw new Error("Database insert completed but returned no row data. The post may not have been saved.");
       }
 
-      // The promo link (post_links): saved after the post; if the server refuses it, the post stays up without it.
+      // The promo link (post_promo_links): saved after the post; if the server refuses it, the post stays up without it.
       let savedLink: { url: string; label: string | null; sponsored: boolean } | null = null;
       if (input.link && !input.parentPostId) {
         try {
