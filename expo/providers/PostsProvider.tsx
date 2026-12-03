@@ -3,7 +3,7 @@ import { shouldShowProgress } from "@/lib/uploadProgress";
 import createContextHook from "@nkzw/create-context-hook";
 import { useQuery, useInfiniteQuery, useMutation, useQueryClient, type InfiniteData } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Platform } from "react-native";
+import { Alert, Platform } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { documentDirectory, cacheDirectory, getInfoAsync, deleteAsync, downloadAsync } from "@/lib/fileSystemCompat";
 import { healDraftFiles, rebaseToContainer } from "@/lib/containerPath";
@@ -22,6 +22,7 @@ import {
 } from "@/lib/creatorStatus";
 import { supabase, supabaseUrl, supabaseAnonKey } from "@/lib/supabase";
 import { savePostLink } from "@/lib/postLinkOpen";
+import { recordBreadcrumb } from "@/lib/clientErrors";
 import { readFeedRows, type EngineFeedRow } from "@/lib/trialEngine";
 import { isOnOwnProfilePost } from "@/lib/profileVisibility";
 import { stagedCopiesToDelete } from "@/lib/storageCleanupCore";
@@ -2126,7 +2127,14 @@ export const [PostsProvider, usePosts] = createContextHook(() => {
           await savePostLink(insData.id as string, input.link);
           savedLink = input.link;
         } catch (e) {
-          console.warn("[createPost] link not saved", (e as Error)?.message);
+          const msg = (e as Error)?.message ?? "";
+          console.warn("[createPost] link not saved", msg);
+          recordBreadcrumb("post link: not saved", { message: msg.slice(0, 200) });
+          // the post is up; say so, and why the link is missing (a refused link, or the database not ready)
+          Alert.alert(
+            "Your post is up",
+            /shortener|https|24 characters|not allowed/i.test(msg) ? `The link wasn't added: ${msg}` : "The link couldn't be added this time.",
+          );
         }
       }
 

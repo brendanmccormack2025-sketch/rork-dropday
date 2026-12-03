@@ -5506,9 +5506,10 @@ export default function EditScreen() {
 
         {/* ── Post screen ────────────────────────────────────────────── */}
         {step === "post" && (
+          <>
           <ScrollView
             style={styles.postScroll}
-            contentContainerStyle={[styles.postScrollContent, { paddingBottom: insets.bottom + 16 }]}
+            contentContainerStyle={[styles.postScrollContent, { paddingBottom: 16 }]}
             keyboardShouldPersistTaps="handled"
           >
             <View style={styles.thumbWrap}>
@@ -5634,39 +5635,42 @@ export default function EditScreen() {
               />
             </View>
           )}
-          <View style={styles.actionRow}>
-            <Pressable
-              onPress={handleSaveDraftPress}
-              disabled={clips.length === 0}
-              style={({ pressed }) => [
-                styles.draftBtn,
-                clips.length === 0 && { opacity: 0.35 },
-                pressed && { opacity: 0.7 },
-              ]}
-            >
-              <UiText style={styles.draftBtnText}>Save Draft</UiText>
-            </Pressable>
-            <Pressable
-              onPress={handlePostPress}
-              disabled={clips.length === 0 || uploading}
-              style={({ pressed }) => [
-                styles.postBtn,
-                (clips.length === 0 || uploading) && { opacity: 0.35 },
-                pressed && !uploading && { opacity: 0.8 },
-              ]}
-            >
-              {uploading ? (
-                <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                  <ActivityIndicator size="small" color="#fff" />
-                  <UiText style={styles.postBtnText}>Preparing...</UiText>
-                </View>
-              ) : (
-                <UiText style={styles.postBtnText}>{reactingTo ? "Post Reaction" : "Post"}</UiText>
-              )}
-            </Pressable>
-          </View>
-
           </ScrollView>
+          {/* Save Draft / Post stay pinned at the bottom of the screen, whatever the options above add up to */}
+          <View style={[styles.postFooter, { paddingBottom: insets.bottom + 8 }]}>
+          <View style={styles.actionRow}>
+              <Pressable
+                onPress={handleSaveDraftPress}
+                disabled={clips.length === 0}
+                style={({ pressed }) => [
+                  styles.draftBtn,
+                  clips.length === 0 && { opacity: 0.35 },
+                  pressed && { opacity: 0.7 },
+                ]}
+              >
+                <UiText style={styles.draftBtnText}>Save Draft</UiText>
+              </Pressable>
+              <Pressable
+                onPress={handlePostPress}
+                disabled={clips.length === 0 || uploading}
+                style={({ pressed }) => [
+                  styles.postBtn,
+                  (clips.length === 0 || uploading) && { opacity: 0.35 },
+                  pressed && !uploading && { opacity: 0.8 },
+                ]}
+              >
+                {uploading ? (
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                    <ActivityIndicator size="small" color="#fff" />
+                    <UiText style={styles.postBtnText}>Preparing...</UiText>
+                  </View>
+                ) : (
+                  <UiText style={styles.postBtnText}>{reactingTo ? "Post Reaction" : "Post"}</UiText>
+                )}
+              </Pressable>
+            </View>
+          </View>
+          </>
         )}
 
         {/* ── Full-screen editor: tools, selection bar, Next ─────────── */}
@@ -6055,7 +6059,7 @@ const styles = StyleSheet.create({
   postScroll: { flex: 1 },
   postScrollContent: { paddingHorizontal: 16, paddingTop: 8, gap: 12 },
   thumbWrap: { alignItems: "center", paddingVertical: 8 },
-  thumb: { width: 168, height: 298, borderRadius: 10, backgroundColor: "#000", overflow: "hidden" },
+  thumb: { width: 120, height: 213, borderRadius: 10, backgroundColor: "#000", overflow: "hidden" },
   thumbEmpty: { alignItems: "center", justifyContent: "center" },
 
   // ── Preview area ──
@@ -6378,6 +6382,7 @@ const styles = StyleSheet.create({
     textAlign: "center",
     marginBottom: 8,
   },
+  postFooter: { paddingHorizontal: 16, paddingTop: 10, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.border, backgroundColor: theme.bg },
   actionRow: {
     flexDirection: "row",
     gap: 10,

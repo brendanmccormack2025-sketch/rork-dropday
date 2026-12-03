@@ -77,13 +77,14 @@ const edit = read("../app/edit.tsx");
 
 // ── the Post screen ──
 {
-  const post = edit.slice(edit.indexOf('{step === "post" && (\n          <ScrollView'), edit.indexOf("Full-screen editor: tools"));
+  const post = edit.slice(edit.indexOf('{step === "post" && (\n          <>\n          <ScrollView'), edit.indexOf("Full-screen editor: tools"));
   ok("thumbnail, the Let strangers decide switch, mature content, camera roll switch, Save Draft and Post are on the Post screen", /thumbWrap/.test(post) && /Let strangers decide/.test(post) && /Only strangers see it/.test(post) && /only strangers decide/.test(post) && /Mark as mature content/.test(post) && /Save to camera roll/.test(post) && /Save Draft/.test(post) && /handlePostPress/.test(post));
+  ok("Save Draft and Post are pinned below the scrolling options (they never hang off the screen)", /<\/ScrollView>\s*\{\/\* Save Draft \/ Post stay pinned[\s\S]{0,200}styles\.postFooter/.test(post));
   ok("the camera-roll switch is still remembered per user", /setSaveEditedToRoll\(v, user\?\.id\)/.test(post));
   ok("the retry-after-failed-post row is here too", /POST_FAILED_TEXT/.test(post));
   ok("Post still goes through safePost", /void safePost\(/.test(edit) && /POST_FAILED_TEXT/.test(edit));
   ok("and the posted video is still saved to the camera roll after the upload starts", /startPostExport\(\{/.test(edit) && /saveToRollRef\.current/.test(edit));
-  ok("none of the post form is on the Cuts or editor screens", !/Mark as mature content/.test(edit.slice(0, edit.indexOf('{step === "post" && (\n          <ScrollView'))));
+  ok("none of the post form is on the Cuts or editor screens", !/Mark as mature content/.test(edit.slice(0, edit.indexOf('{step === "post" && (\n          <>\n          <ScrollView'))));
 }
 
 console.log(failed ? `\n${failed} failed` : "\nall passed");
