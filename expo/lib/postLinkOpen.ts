@@ -1,22 +1,23 @@
-import * as WebBrowser from "expo-web-browser";
+import { Linking } from "react-native";
 
 import { supabase } from "@/lib/supabase";
 
 type Rpc = { rpc: (fn: string, args: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }> };
 
 /**
- * Tapping a post link opens it straight away in the in-app browser (one tap); the browser shows the real site at
- * the top, and the card already names it. `onOpen` / `onClose` pause and resume the video around it. A tap is
- * recorded for the creator's numbers (never for the stranger test; the creator's own taps never count).
+ * Tapping a post link opens it in Safari (one tap). Tryal has no browser of its own, so the app does not offer
+ * unrestricted web access (App Store age rating). `onOpen` pauses the video; it picks up again when the viewer
+ * comes back (the feed resumes on return to the app). A tap is recorded for the creator's numbers (never for the
+ * stranger test; the creator's own taps never count).
  */
 export function openPostLink(opts: { postId: string; url: string; isOwner: boolean; onOpen?: () => void; onClose?: () => void }): void {
   if (!opts.isOwner) {
     (supabase as unknown as Rpc).rpc("record_post_link_tap", { p_post_id: opts.postId }).then(null, () => {});
   }
   opts.onOpen?.();
-  WebBrowser.openBrowserAsync(opts.url, { presentationStyle: WebBrowser.WebBrowserPresentationStyle.PAGE_SHEET })
+  Linking.openURL(opts.url)
     .catch(() => {})
-    .finally(() => opts.onClose?.());
+    .finally(() => setTimeout(() => opts.onClose?.(), 600));
 }
 
 /** The links of a list of posts (one request per page of the feed). Empty when the database does not have them yet. */

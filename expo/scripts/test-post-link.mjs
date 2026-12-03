@@ -48,7 +48,7 @@ ok("the feed shows the link above the username (not on posts still uploading)", 
 ok("the spotlight follows the playing position", /inSpotlight\(edited, total\)/.test(item));
 ok("profile links stay the small icons under the username", /<CreatorLinkIcons profile=\{post\.profile\}/.test(item));
 const open = read("../lib/postLinkOpen.ts");
-ok("one tap opens the link inside the app (the browser shows the real site)", !/Alert\.alert/.test(open) && /openBrowserAsync/.test(open));
+ok("one tap opens the link in Safari (no browser inside Tryal: no unrestricted web access)", !/Alert\.alert/.test(open) && /Linking\.openURL/.test(open) && !/openBrowserAsync/.test(open));
 ok("the creator's own taps are not recorded; taps are never part of the test", /if \(!opts\.isOwner\)/.test(open) && !/trial_post_scores|view_progress/.test(open));
 ok("one request per page of the feed, and an error never blocks it", /post_links_for/.test(open) && /fetchPostLinks/.test(read("../components/FeedListView.tsx")));
 const provider = read("../providers/PostsProvider.tsx");
