@@ -1949,7 +1949,7 @@ export const FeedItem = memo(function FeedItem({
         pointerEvents="box-none"
       >
         <View style={styles.badgeSlot} pointerEvents="none">
-          <TrialStatusBadge status={post.status} distributionExpiresAt={post.distribution_expires_at} survivedAt={post.survived_at} createdAt={post.created_at} />
+          <TrialStatusBadge status={post.status} distributionExpiresAt={post.distribution_expires_at} survivedAt={post.survived_at} createdAt={post.created_at} climbRound={post.climb_round} climbStatus={post.climb_status} />
           {post.spotlight_category ? (
             <View style={styles.spotlightPill} accessibilityLabel={spotlightLabel(post.spotlight_category)}>
               <UiText style={styles.spotlightText}>{spotlightLabel(post.spotlight_category)}</UiText>

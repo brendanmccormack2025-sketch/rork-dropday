@@ -9,12 +9,11 @@ export const SURVIVED_BANNER_MS = 24 * 60 * 60 * 1000;
 type StatusPost = { status?: string | null; survived_at?: string | null; created_at?: string | null; on_trial?: boolean | null };
 
 /**
- * A NORMAL post: the creator did not put it on Tryal (posts.on_trial = false, migration-trial-per-post.sql). The server makes it
- * live at once as status 'survived' with survived_at = created_at, so it can be told apart without reading the column: a post on
- * Tryal can only survive after it was created. It never shows a SURVIVED badge.
+ * A NORMAL post: made between migration-trial-per-post.sql and migration-tryal-rounds.sql with the switch off, it went live at
+ * once as status 'survived' with survived_at = created_at (a tested post can only survive after it was created). It never shows a
+ * SURVIVED badge. Since "Let strangers decide" every post is tested, so on_trial = false alone no longer means a normal post.
  */
 export function isNormalPost(p: StatusPost): boolean {
-  if (p.on_trial === false) return true;
   if (!p.survived_at || !p.created_at) return false;
   const s = Date.parse(p.survived_at), c = Date.parse(p.created_at);
   return Number.isFinite(s) && Number.isFinite(c) && s === c;
@@ -37,6 +36,12 @@ export function showSurvivedBanner(p: StatusPost, nowMs: number): boolean {
 export function shouldDimPost(p: StatusPost): boolean {
   if (hasSurvivedPost(p)) return false;
   return p.status === "archived" || p.status === "expired";
+}
+
+/** ROUNDS: the badge for a survived post that is climbing ("ROUND 2"), or null. */
+export function roundLabel(p: { climb_status?: string | null; climb_round?: number | null }): string | null {
+  if (p.climb_status !== "climbing" || !p.climb_round || p.climb_round < 2) return null;
+  return `ROUND ${Math.floor(p.climb_round)}`;
 }
 
 /** The view counter: the recorded raw views, or the qualified views if those are higher (never less than what was recorded). */

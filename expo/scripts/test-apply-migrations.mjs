@@ -50,10 +50,10 @@ async function withServer(handler, fn) {
   }
 }
 
-eq("the ten files, in this order, and no others", FILES, ["migration-live-snapshot.sql", "migration-known-connections.sql", "migration-stranger-only.sql", "migration-spotlight.sql", "migration-harassment.sql", "migration-recovery.sql", "migration-sanctions.sql", "migration-tryal-friends.sql", "migration-trial-per-post.sql", "migration-trial-results.sql"]);
+eq("the eleven files, in this order, and no others", FILES, ["migration-live-snapshot.sql", "migration-known-connections.sql", "migration-stranger-only.sql", "migration-spotlight.sql", "migration-harassment.sql", "migration-recovery.sql", "migration-sanctions.sql", "migration-tryal-friends.sql", "migration-trial-per-post.sql", "migration-trial-results.sql", "migration-tryal-rounds.sql"]);
 eq("a file is wrapped in one transaction", wrapInTransaction("select 1;\n\n"), "begin;\nselect 1;\ncommit;\n");
 const order = readFileSync(new URL("../supabase/MIGRATIONS_ORDER.txt", import.meta.url), "utf8").split("\n").filter((l) => l.trim() && !l.startsWith("#"));
-eq("they are the last ten of MIGRATIONS_ORDER.txt, same order", order.slice(-10), FILES);
+eq("they are the last eleven of MIGRATIONS_ORDER.txt, same order", order.slice(-11), FILES);
 
 const dry = await runScript(["--dry"], { SUPABASE_ACCESS_TOKEN: SECRET, SUPABASE_API_BASE: "http://127.0.0.1:1" });
 eq("--dry: exit 0, lists the pepper check and the eight files in order, sends nothing (the API base is unreachable)", [dry.status, /trial_contact_pepper/.test(dry.stdout), FILES.every((f) => dry.stdout.includes(f)), FILES.map((f) => dry.stdout.indexOf(f)).every((v, i, a) => i === 0 || v > a[i - 1])], [0, true, true, true]);
@@ -69,7 +69,7 @@ await withServer(() => [200, [{ n: 0 }]], async (base, seen) => {
 
 await withServer((q) => [200, q.startsWith("select count(*)::int") ? [{ n: 1 }] : []], async (base, seen) => {
   const r = await runScript([], { SUPABASE_ACCESS_TOKEN: SECRET, SUPABASE_API_BASE: base });
-  eq("with the pepper: pepper check first, then exactly the ten files in order, each begin ... commit, bearer token sent", [r.status, seen.length, /vault/.test(seen[0].query), seen.slice(1).every((s, i) => s.query === wrapInTransaction(readFileSync(new URL(`../supabase/${FILES[i]}`, import.meta.url), "utf8"))), seen.every((s) => s.auth === `Bearer ${SECRET}`)], [0, 11, true, true, true]);
+  eq("with the pepper: pepper check first, then exactly the ten files in order, each begin ... commit, bearer token sent", [r.status, seen.length, /vault/.test(seen[0].query), seen.slice(1).every((s, i) => s.query === wrapInTransaction(readFileSync(new URL(`../supabase/${FILES[i]}`, import.meta.url), "utf8"))), seen.every((s) => s.auth === `Bearer ${SECRET}`)], [0, 12, true, true, true]);
   eq("it prints what it applied and that ship.sh etc. were not run; no token", [FILES.every((f) => r.stdout.includes(f)), /Not run: ship\.sh/.test(r.stdout), r.stdout.includes("TOPSECRET")], [true, true, false]);
 });
 

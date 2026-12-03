@@ -6,7 +6,7 @@
  */
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { SURVIVED_BANNER_MS, formatCount, isNormalPost, shouldDimPost, showSurvivedBanner, viewsShown } from "../lib/postDisplay.ts";
+import { SURVIVED_BANNER_MS, formatCount, isNormalPost, roundLabel, shouldDimPost, showSurvivedBanner, viewsShown } from "../lib/postDisplay.ts";
 
 let failed = 0;
 function eq(name, actual, expected) {
@@ -101,12 +101,13 @@ const mig = readFileSync(join(root, "supabase/migration-views-exclude-author.sql
 eq("the creator's own views are not recorded (app) ...", /if \(!active \|\| isOwner\) return;[^\n]*\n\s*if \(rawViewRecorded/.test(feedItem), true);
 eq("... nor counted (trigger and RPC), and old author rows are removed and the counter recounted", [/user_id <> new\.viewer_id/.test(mig), /function public\.record_raw_view[\s\S]*user_id = auth\.uid\(\)\) then return/.test(mig), /delete from public\.post_raw_views/.test(mig), /set view_count = c\.n/.test(mig)], [true, true, true, true]);
 const order = readFileSync(join(root, "supabase/MIGRATIONS_ORDER.txt"), "utf8").split("\n").filter((l) => l.trim() && !l.startsWith("#"));
-eq("the migration is in MIGRATIONS_ORDER.txt, before known-connections and stranger-only (which stays last)", [order.includes("migration-views-exclude-author.sql"), order[order.length - 1]], [true, "migration-trial-results.sql"]);
+eq("the migration is in MIGRATIONS_ORDER.txt, before known-connections and stranger-only (which stays last)", [order.includes("migration-views-exclude-author.sql"), order[order.length - 1]], [true, "migration-tryal-rounds.sql"]);
 // Per-post Tryal: a normal post (survived_at = created_at, or on_trial false) never shows SURVIVED; a post on Tryal still does.
 {
   const t = "2026-11-26T12:00:00.000Z";
   eq("a normal post is recognised and gets no SURVIVED badge", [isNormalPost({ status: "survived", survived_at: t, created_at: t }), showSurvivedBanner({ status: "survived", survived_at: t, created_at: t }, Date.parse(t) + 1000)], [true, false]);
-  eq("on_trial false alone is enough", isNormalPost({ status: "survived", on_trial: false }), true);
+  eq("on_trial false alone is NOT a normal post any more (every post is tested since Let strangers decide)", isNormalPost({ status: "survived", on_trial: false }), false);
+  eq("a climbing post shows its round; not climbing, none", [roundLabel({ climb_status: "climbing", climb_round: 3 }), roundLabel({ climb_status: "peaked", climb_round: 3 }), roundLabel({ climb_status: "climbing", climb_round: 1 })], ["ROUND 3", null, null]);
   eq("a post that survived its Tryal still shows SURVIVED", [isNormalPost({ status: "survived", survived_at: "2026-11-26T14:00:00.000Z", created_at: t }), showSurvivedBanner({ status: "survived", survived_at: "2026-11-26T14:00:00.000Z", created_at: t }, Date.parse("2026-11-26T15:00:00.000Z"))], [false, true]);
 }
 

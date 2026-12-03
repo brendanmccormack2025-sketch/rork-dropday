@@ -24,18 +24,19 @@ const defined = (file) => {
 };
 const TF = "migration-tryal-friends.sql";
 const idx = (list, f) => list.indexOf(f);
-const PP = "migration-trial-per-post.sql", TR = "migration-trial-results.sql";   // per-post Tryal: deliberately runs last and builds on tryal-friends' get_feed_engine
+const PP = "migration-trial-per-post.sql", TR = "migration-trial-results.sql", RD = "migration-tryal-rounds.sql";   // rounds: last, builds on per-post's get_feed_engine and tryal-friends' posts_testing_readable   // per-post Tryal: deliberately runs last and builds on tryal-friends' get_feed_engine
 
 eq("migration-tryal-friends.sql is in both lists", [idx(order, TF) >= 0, idx(FILES, TF) >= 0], [true, true]);
 eq("it runs AFTER migration-friends-messages.sql and migration-live-snapshot.sql in MIGRATIONS_ORDER.txt", [idx(order, TF) > idx(order, "migration-friends-messages.sql"), idx(order, TF) > idx(order, "migration-live-snapshot.sql")], [true, true]);
 eq("it runs AFTER migration-live-snapshot.sql in apply-migrations.mjs (friends-messages is not re-applied by that script at all)", [idx(FILES, TF) > idx(FILES, "migration-live-snapshot.sql"), idx(FILES, "migration-friends-messages.sql")], [true, -1]);
-eq("it runs after every other release file in apply-migrations.mjs except Money's", FILES.filter((f) => idx(FILES, f) > idx(FILES, TF)).every((f) => f.startsWith("migration-money") || f === PP || f === TR), true);
+eq("it runs after every other release file in apply-migrations.mjs except Money's", FILES.filter((f) => idx(FILES, f) > idx(FILES, TF)).every((f) => f.startsWith("migration-money") || f === PP || f === TR || f === RD), true);
 eq("migration-trial-results.sql runs right after per-post in both lists", [idx(order, TR) === idx(order, PP) + 1, idx(FILES, TR) === idx(FILES, PP) + 1], [true, true]);
+eq("migration-tryal-rounds.sql runs right after results in both lists (the last file)", [idx(order, RD) === idx(order, TR) + 1, idx(FILES, RD) === idx(FILES, TR) + 1, order[order.length - 1]], [true, true, RD]);
 eq("migration-trial-per-post.sql runs right after it in both lists", [idx(order, PP) === idx(order, TF) + 1, idx(FILES, PP) === idx(FILES, TF) + 1], [true, true]);
 
 const mine = defined(TF);
 const clashes = [];
-for (const f of readdirSync(dir).filter((n) => /^migration-.*\.sql$/.test(n) && n !== TF && n !== PP && n !== TR)) {
+for (const f of readdirSync(dir).filter((n) => /^migration-.*\.sql$/.test(n) && n !== TF && n !== PP && n !== TR && n !== RD)) {
   const both = [...defined(f)].filter((n) => mine.has(n));
   for (const fn of both) {
     const iOther = idx(order, f), iMine = idx(order, TF);

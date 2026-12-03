@@ -231,6 +231,10 @@ if (!BIN) {
       const tr1 = psqlFile("t", tr), tr2 = psqlFile("t", tr);
       if (/ERROR/.test(tr1.stderr + tr2.stderr)) console.log((tr1.stderr + tr2.stderr).split("\n").filter((l) => /ERROR/.test(l)).slice(0, 8).join("\n"));
       eq("the Tryal results migration applies cleanly, and again (idempotent)", [/ERROR/.test(tr1.stderr), /ERROR/.test(tr2.stderr)], [false, false]);
+      const rd = join(sqlDir, "migration-tryal-rounds.sql");
+      const rd1 = psqlFile("t", rd), rd2 = psqlFile("t", rd);
+      if (/ERROR/.test(rd1.stderr + rd2.stderr)) console.log((rd1.stderr + rd2.stderr).split("\n").filter((l) => /ERROR/.test(l)).slice(0, 8).join("\n"));
+      eq("the rounds / Let-strangers-decide migration applies cleanly, and again (idempotent)", [/ERROR/.test(rd1.stderr), /ERROR/.test(rd2.stderr)], [false, false]);
 
       const supporter = (creator, viewer) => q(`select public.trial_is_supporter('${U(creator)}','${U(viewer)}')`);
       const readable = (viewer, post) => as(U(viewer), `select count(*) from public.posts where id='${P(post)}'`).out;
@@ -315,27 +319,75 @@ if (!BIN) {
         eq("...and two adult strangers can still message each other, an adult and a minor still cannot", [msg(9, 10).ok, msg(9, 13).ok], [true, false]);
       }
 
-      // ── 7. PER-POST TRYAL: a normal post (on_trial = false) ──
+      // ── 7. LET STRANGERS DECIDE (migration-tryal-rounds.sql): switch OFF (on_trial = false) is tested too; known people may watch ──
       {
         setup();
-        const mkNormalAs = (n, creator) => as(U(creator), `insert into public.posts (id, user_id, media_url, media_type, on_trial) values ('${P(n)}','${U(creator)}','https://x.supabase.co/storage/v1/object/public/drops/p${n}.mp4','video', false)`);
-        const mkTrialAs = (n, creator) => as(U(creator), `insert into public.posts (id, user_id, media_url, media_type) values ('${P(n)}','${U(creator)}','https://x.supabase.co/storage/v1/object/public/drops/p${n}.mp4','video')`);
-        ok("an app can post a normal post", mkNormalAs(60, 1).ok);
-        ok("an app posting without the flag gets a post on Tryal (old builds unchanged)", mkTrialAs(61, 1).ok);
-        eq("normal post: live at once, never testing", q(`select status || ',' || on_trial || ',' || (survived_at is not null) || ',' || (distribution_expires_at > now()) from public.posts where id='${P(60)}'`), "survived,false,true,true");
-        eq("post without the flag: on Tryal, testing", q(`select status || ',' || on_trial from public.posts where id='${P(61)}'`), "trial,true");
-        eq("the normal post gets no testers and no trial state", [q(`select count(*) from public.trial_assignments where post_id='${P(60)}'`), q(`select count(*) from public.trial_post_state where post_id='${P(60)}'`)], ["0", "0"]);
+        const mkOffAs = (n, creator) => as(U(creator), `insert into public.posts (id, user_id, media_url, media_type, on_trial) values ('${P(n)}','${U(creator)}','https://x.supabase.co/storage/v1/object/public/drops/p${n}.mp4','video', false)`);
+        const mkOnAs = (n, creator) => as(U(creator), `insert into public.posts (id, user_id, media_url, media_type) values ('${P(n)}','${U(creator)}','https://x.supabase.co/storage/v1/object/public/drops/p${n}.mp4','video')`);
+        ok("an app can post with the switch OFF", mkOffAs(60, 1).ok);
+        ok("an app posting without the flag gets strangers-only (switch ON; old builds unchanged)", mkOnAs(61, 1).ok);
+        eq("switch OFF: tested like any post (status trial), not live at once", q(`select status || ',' || on_trial || ',' || (survived_at is null) from public.posts where id='${P(60)}'`), "trial,false,true");
+        eq("switch ON: tested, strangers only", q(`select status || ',' || on_trial from public.posts where id='${P(61)}'`), "trial,true");
         const has = (viewer, n) => feed(U(viewer)).includes(P(n));
-        eq("known people (phone both ways, email, friend) get the NORMAL post", [has(2, 60), has(8, 60), has(5, 60), has(3, 60)], [true, true, true, true]);
-        eq("...but never someone on the hide list", has(4, 60), false);
-        eq("...and never the post on Tryal", [has(2, 61), has(8, 61), has(5, 61), has(3, 61), has(4, 61)], [false, false, false, false, false]);
-        ok("strangers can see the normal post too", STRANGERS.some((v) => has(v, 60)));
+        eq("known people (phone both ways, email, friend) get the switch-OFF post while it is tested", [has(2, 60), has(8, 60), has(5, 60), has(3, 60)], [true, true, true, true]);
+        eq("...and can open it (the testing-post read rule lets them)", [readable(2, 60), readable(3, 60)], ["1", "1"]);
+        eq("...but never someone on the hide list", [has(4, 60), readable(4, 60)], [false, "0"]);
+        eq("...and never the switch-ON post", [has(2, 61), has(8, 61), has(5, 61), has(3, 61), has(4, 61), readable(2, 61)], [false, false, false, false, false, "0"]);
         ok("a known person gets it near the top of the feed", feed(U(3)).indexOf(P(60)) === 0);
+        Q(`select public.trial_assign_cohort('${P(60)}', 1)`);
+        eq("known people are never its testers", q(`select count(*) from public.trial_assignments where post_id='${P(60)}' and viewer_id in ('${U(2)}','${U(3)}','${U(4)}','${U(5)}','${U(8)}')`), "0");
+        Q(`insert into public.post_view_stats (post_id, viewer_id, watch_ms, duration_ms, completed) values ('${P(60)}','${U(3)}', 9000, 10000, true) on conflict do nothing`);
+        like(3, 60);
+        eq("a friend who watched and liked it never counts toward the verdict", q(`select excluded::text from public.trial_post_score_details('${P(60)}') where viewer_id='${U(3)}'`), "true");
         ok("the choice cannot be switched after posting", (as(U(1), `update public.posts set on_trial = true where id='${P(60)}'`), true) && q(`select on_trial from public.posts where id='${P(60)}'`) === "f");
-        Q("select public.run_trial_engine()");
-        eq("the engine never judges or deletes it", q(`select status from public.posts where id='${P(60)}'`), "survived");
+        Q(`select public.trial_apply_decision('${P(60)}', 'failed')`);
+        eq("judged a failure by strangers: deleted, switch OFF or not", q(`select count(*) from public.posts where id='${P(60)}'`), "0");
         const rid = `cccccccc-0000-0000-0000-000000000001`;
-        ok("a reaction to a normal post is still possible and is stored as on Tryal (reactions follow their parent)", as(U(3), `insert into public.posts (id, user_id, media_url, media_type, parent_post_id, on_trial) values ('${rid}','${U(3)}','u','video','${P(60)}', false)`).ok && q(`select on_trial from public.posts where id='${rid}'`) === "t");
+        ok("a reaction is stored strangers-only (reactions follow their parent)", as(U(6), `insert into public.posts (id, user_id, media_url, media_type, parent_post_id, on_trial) values ('${rid}','${U(6)}','u','video','${P(61)}', false)`).ok && q(`select on_trial from public.posts where id='${rid}'`) === "t");
+      }
+
+      // ── 7b. ROUNDS OF VIEWS: survive the test (round 1), then climb 500 -> 5,000 -> ...; a failed round stops it, it stays up ──
+      {
+        setup();
+        Q(`update public.tryal_rounds_config set round_sizes = '{50,4,6}', min_round_viewers = 2, round_hours = 72`);
+        Q(`insert into public.posts (id, user_id, media_url, media_type) values ('${P(62)}','${U(1)}','u','video'), ('${P(63)}','${U(6)}','u','video'), ('${P(64)}','${U(6)}','u','video')`);
+        ok("an app cannot start a climb itself", (as(U(1), `update public.posts set climb_status = 'climbing', climb_round = 9 where id='${P(62)}'`), true) && q(`select coalesce(climb_status,'none') from public.posts where id='${P(62)}'`) === "none");
+        Q(`select public.trial_apply_decision('${P(62)}', 'survived')`);
+        eq("surviving the test starts round 2 with its target", q(`select climb_status||','||climb_round||','||round_target||','||(round_started_at is not null) from public.posts where id='${P(62)}'`), "climbing,2,4,true");
+        const has = (viewer, n) => feed(U(viewer)).includes(P(n));
+        eq("climbing: strangers get it, known people (switch ON) never", [STRANGERS.every((v) => has(v, 62)), has(2, 62), has(3, 62), has(4, 62)], [true, false, false, false]);
+        const watchNow = (post, viewer, liked) => {
+          Q(`insert into public.post_raw_views (post_id, viewer_id) values ('${P(post)}','${U(viewer)}')`);
+          Q(`insert into public.post_view_stats (post_id, viewer_id, watch_ms, duration_ms, completed) values ('${P(post)}','${U(viewer)}', 9000, 10000, true) on conflict do nothing`);
+          if (liked) like(viewer, post);
+        };
+        watchNow(62, 6, true); watchNow(62, 7, true); watchNow(62, 9, true);
+        watchNow(62, 2, true);   // a phone contact: never counts
+        Q("select public.tryal_rounds_tick()");
+        eq("3 of 4 strangers: the round is still open", q(`select climb_status||','||climb_round from public.posts where id='${P(62)}'`), "climbing,2");
+        watchNow(62, 10, true);
+        Q("select public.tryal_rounds_tick()");
+        eq("4 strangers, strong response: it climbs to round 3", q(`select climb_status||','||climb_round||','||round_target from public.posts where id='${P(62)}'`), "climbing,3,6");
+        eq("...and the strangers of round 2 do not count in round 3", q(`select count(*) from public.tryal_round_log where post_id='${P(62)}' and outcome='climbed'`), "1");
+        for (const v of [6, 7, 9, 10, 11]) Q(`update public.post_raw_views set created_at = now() + interval '1 second' where post_id='${P(62)}' and viewer_id='${U(v)}'`);
+        watchNow(62, 11, true);
+        Q(`insert into public.post_raw_views (post_id, viewer_id) values ('${P(62)}','${U(12)}')`);
+        Q("select public.tryal_rounds_tick()");
+        eq("passing the last round: top", q(`select climb_status from public.posts where id='${P(62)}'`), "top");
+
+        Q(`select public.trial_apply_decision('${P(63)}', 'survived')`);   // another creator (6): these strangers are not its fans
+        for (const v of [7, 9, 10, 11]) { Q(`insert into public.post_raw_views (post_id, viewer_id) values ('${P(63)}','${U(v)}')`); Q(`insert into public.post_view_stats (post_id, viewer_id, watch_ms, duration_ms, completed) values ('${P(63)}','${U(v)}', 500, 10000, false) on conflict do nothing`); }
+        Q("select public.tryal_rounds_tick()");
+        eq("a round the strangers swipe past: it stops climbing but STAYS UP", q(`select climb_status||','||climb_round||','||status from public.posts where id='${P(63)}'`), "peaked,2,survived");
+        ok("...and it is no longer pushed as climbing", !feed(U(11)).slice(0, 1).includes(P(63)));
+
+        Q(`select public.trial_apply_decision('${P(64)}', 'survived')`);
+        Q(`update public.posts set round_started_at = now() - interval '73 hours' where id='${P(64)}'`);
+        Q("select public.tryal_rounds_tick()");
+        eq("out of time with too few strangers: it stops, stays up", q(`select climb_status||','||status from public.posts where id='${P(64)}'`), "peaked,survived");
+        eq("the app reads rounds through post_rounds", as(U(6), `select string_agg(climb_status||':'||climb_round, ',' order by climb_round) from public.post_rounds(array['${P(62)}','${P(63)}']::uuid[])`).out, "peaked:2,top:3");
+        ok("apps cannot run the tick", !as(U(1), "select public.tryal_rounds_tick()").ok);
+        Q(`update public.tryal_rounds_config set round_sizes = '{50,500,5000,50000,500000}', min_round_viewers = 5`);
       }
 
       // ── 8. TRYAL RESULTS: every verdict is kept for the creator, a failed post's too ──

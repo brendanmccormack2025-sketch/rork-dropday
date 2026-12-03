@@ -3,7 +3,7 @@ import { StyleSheet, View } from "react-native";
 
 import UiText from "@/components/UiText";
 import { theme } from "@/constants/theme";
-import { showSurvivedBanner } from "@/lib/postDisplay";
+import { roundLabel, showSurvivedBanner } from "@/lib/postDisplay";
 import { queuedLabel } from "@/lib/trialEngine";
 import type { Post } from "@/providers/PostsProvider";
 
@@ -29,6 +29,8 @@ export function TrialStatusBadge({
   queuePosition,
   survivedAt,
   createdAt,
+  climbRound,
+  climbStatus,
 }: {
   status: Post["status"];
   /** Kept for callers; the banner window now comes from survivedAt. */
@@ -39,7 +41,19 @@ export function TrialStatusBadge({
   createdAt?: string | null;
   /** For a queued post: 1 = up next. */
   queuePosition?: number | null;
+  /** ROUNDS: a survived post climbing a round shows "ROUND n" (while it climbs, not just for 24 hours). */
+  climbRound?: number | null;
+  climbStatus?: string | null;
 }) {
+  const round = (status === "survived" || status === "expired") ? roundLabel({ climb_status: climbStatus, climb_round: climbRound }) : null;
+  if (round) {
+    return (
+      <View style={styles.badge}>
+        <View style={[styles.dot, { backgroundColor: theme.success }]} />
+        <UiText style={styles.label}>{round}</UiText>
+      </View>
+    );
+  }
   let shown: string = status ?? "trial";
   // SURVIVED is a 24-hour banner after survived_at; after that (status 'expired' internally) the post carries no badge.
   // "Expired" is never shown.

@@ -76,6 +76,10 @@ export type Post = {
   moderation_status?: string;
   /** Survival status: 'trial' (live, awaiting verdict), 'incomplete' (awaiting enough exposure to judge), 'survived', 'archived' (hidden from public surfaces), 'expired' (distribution window over). */
   status?: "trial" | "incomplete" | "survived" | "archived" | "expired" | "queued" | "unjudged";
+  /** ROUNDS (post_rounds): the round a survived post is on (2 = the first round after surviving the test) and whether it is
+   * still climbing, stopped ('peaked') or passed the last round ('top'). Only on feed posts. */
+  climb_round?: number | null;
+  climb_status?: "climbing" | "peaked" | "top" | null;
   /** Set by get_feed_engine on a Spotlight post the viewer is eligible for (the label is "Spotlight · <category>"); never stored. */
   spotlight_category?: string | null;
   /** Lifecycle timestamps (set server-side). */
@@ -967,10 +971,30 @@ export const [PostsProvider, usePosts] = createContextHook(() => {
         if (!FEED_STATUSES.includes(post.status ?? "") && !(post.status === "expired" && post.survived_at)) continue;
         byId.set(post.id, post);
       }
+      // ROUNDS (migration-tryal-rounds.sql): which round a survived post is climbing. Optional: without the function (the
+      // migration not run yet) or on any error the feed is shown without it.
+      const rounds = new Map<string, { climb_round: number | null; climb_status: Post["climb_status"] }>();
+      try {
+        const survivedIds = [...byId.values()].filter((p) => p.status === "survived" || p.status === "expired").map((p) => p.id);
+        if (survivedIds.length > 0) {
+          const rr = await (supabase as unknown as {
+            rpc: (fn: string, args: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>;
+          }).rpc("post_rounds", { p_ids: survivedIds });
+          if (!rr.error) {
+            for (const r of (rr.data ?? []) as { post_id: string; climb_round: number | null; climb_status: Post["climb_status"] }[]) {
+              rounds.set(r.post_id, { climb_round: r.climb_round, climb_status: r.climb_status });
+            }
+          }
+        }
+      } catch {
+        // rounds are a label; never block the feed
+      }
       const posts = [...rows]
         .sort((a, b) => a.position - b.position)
         .map((r) => {
-          const post = byId.get(r.post_id);
+          const found = byId.get(r.post_id);
+          const round = found ? rounds.get(found.id) : undefined;
+          const post = found && round ? { ...found, ...round } : found;
           return post && r.spotlight_category ? { ...post, spotlight_category: r.spotlight_category } : post;
         })
         .filter((p): p is Post => !!p);
@@ -2159,7 +2183,8 @@ export const [PostsProvider, usePosts] = createContextHook(() => {
       // Reactions are NOT part of the fyp feed — they live in the reaction-tree.
       if (!newPost.parent_post_id) {
         // Publish succeeded: show the "on Tryal" banner (never on failure, never for a normal post).
-        if (variables.onTrial !== false) setPostedBannerAt(Date.now());
+        // every post is tested now (Let strangers decide only changes who may watch it)
+        setPostedBannerAt(Date.now());
         patchFyp((old) => {
           if (!old) return [newPost];
           return swapOptimistic(old, variables.optimisticTempId, newPost);

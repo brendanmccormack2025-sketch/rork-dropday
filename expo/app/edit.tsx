@@ -5501,11 +5501,11 @@ export default function EditScreen() {
           {!reactingTo && (
             <View style={styles.matureRow}>
               <View style={styles.matureLabelWrap}>
-                <UiText style={styles.matureLabel}>Put it on Tryal</UiText>
+                <UiText style={styles.matureLabel}>Let strangers decide</UiText>
                 <UiText style={styles.matureHint}>
                   {onTrial
-                    ? "Only people who don't know you see it. If it survives, it's pushed to more people for 24 hours. If not, it's deleted."
-                    : "Off: a normal post. Everyone can see it, including people you know."}
+                    ? "Only strangers see it. They decide if it survives and climbs to more people. If not, it's deleted."
+                    : "Your friends and contacts can see it too, but only strangers decide if it survives. If not, it's deleted."}
                 </UiText>
               </View>
               <Switch
@@ -5514,7 +5514,7 @@ export default function EditScreen() {
                 trackColor={{ false: theme.border, true: theme.accent }}
                 thumbColor="#fff"
                 ios_backgroundColor={theme.border}
-                accessibilityLabel="Put it on Tryal"
+                accessibilityLabel="Let strangers decide"
               />
             </View>
           )}
