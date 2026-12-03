@@ -68,6 +68,8 @@ import {
 } from "@/lib/feedLayout";
 import { uploadLabel } from "@/lib/postingFeed";
 import OverlayText from "@/components/OverlayText";
+import FeedScrubBar from "@/components/FeedScrubBar";
+import { canScrub, editedToSource, feedPieces, sourceToEdited, totalMs } from "@/lib/feedScrub";
 import { savePostToRoll } from "@/lib/exportEdit";
 import { effectiveFontSize } from "@/lib/textOverlayStyle";
 
@@ -326,6 +328,11 @@ export const FeedItem = memo(function FeedItem({
 }) {
   const [isPaused, setIsPaused] = useState<boolean>(false);
   const isPausedRef = useRef<boolean>(false);
+  // Held scrub bar: nothing plays until it is let go.
+  const [scrubbing, setScrubbing] = useState<boolean>(false);
+  const scrubProgress = useRef(new Animated.Value(0)).current;
+  /** Set by a jump to another piece: the source position to keep (the piece change must not seek to its start). */
+  const pendingJumpRef = useRef<number | null>(null);
   useEffect(() => { isPausedRef.current = isPaused; }, [isPaused]);
   // Measured container dimensions — used for cover-crop-aware overlay positioning
   const uploadStatus = uploadLabel(post._optimistic?.progress);
@@ -558,7 +565,7 @@ export const FeedItem = memo(function FeedItem({
   // Playback control (mirrors the old shouldPlay/isLooping/isMuted props)
   useEffect(() => {
     if (!isPlayableVideo) return;
-    const canPlay = active && playbackReady && !isPaused && post._optimistic?.status !== "failed";
+    const canPlay = active && playbackReady && !isPaused && !scrubbing && post._optimistic?.status !== "failed";
     setMutedIfChanged(playerA, activeSlot === 0 ? !active : true);
     playerA.loop = allSegments.length === 1 && activeSlot === 0;
     if (activeSlot === 0 && canPlay) {
@@ -573,7 +580,7 @@ export const FeedItem = memo(function FeedItem({
     } else {
       playerB.pause();
     }
-  }, [playerA, playerB, activeSlot, active, playbackReady, isPaused, shouldMountPreload, allSegments.length, pingPongPost, isPlayableVideo, post._optimistic?.status]);
+  }, [playerA, playerB, activeSlot, active, playbackReady, isPaused, scrubbing, shouldMountPreload, allSegments.length, pingPongPost, isPlayableVideo, post._optimistic?.status]);
 
   // Feed watchdog: the post on screen should play but its time has not moved for ~2 s. Logged (feedStall, at most 2 a
   // post) with what the player says and whether one of the user's own posts is uploading, and, when the player is
@@ -860,6 +867,11 @@ export const FeedItem = memo(function FeedItem({
     trimEndRef.current = trim?.trimEndMs ?? 0;
     trimEndHandledRef.current = false;
     durationSetRef.current = false;
+    if (pendingJumpRef.current !== null) {
+      // a scrub landed in this piece: keep its position (the first status would otherwise seek to the piece's start)
+      pendingJumpRef.current = null;
+      durationSetRef.current = true;
+    }
     setVideoError(null);
     errorCountRef.current = 0;
     setIsPaused(false);
@@ -1228,6 +1240,94 @@ export const FeedItem = memo(function FeedItem({
       }, SEAM_POLL_MS);
     },
     [active, currentUri, post.id, stopSeamTimer, diagStart],
+  );
+
+  // ── Scrub bar + restart ─────────────────────────────────────────────
+  // Posts of one file (a plain file, or pieces cut from one file) can jump anywhere: the playing player seeks inside
+  // the same file and the piece index follows. Posts built from different files keep playing as before (no bar).
+  const scrubbable = isPlayableVideo && canScrub(allSegments) && !post._optimistic;
+  const pieces = useCallback(() => {
+    const p = activeSlotRef.current === 0 ? videoRefA.current : videoRefB.current;
+    const sourceMs = ((p?.duration ?? 0) || (playerA.duration ?? 0)) * 1000;
+    return feedPieces(post.trim_data, sourceMs, allSegments.length);
+  }, [post.trim_data, allSegments.length, playerA]);
+  const [scrubDurationMs, setScrubDurationMs] = useState(0);
+  const jumpTo = useCallback(
+    (editedMs: number) => {
+      if (!scrubbable) return;
+      const player = activeSlotRef.current === 0 ? videoRefA.current : videoRefB.current;
+      const idle = activeSlotRef.current === 0 ? videoRefB.current : videoRefA.current;
+      if (!player) return;
+      const ps = pieces();
+      if (totalMs(ps) <= 0) return;
+      const { seg, srcMs } = editedToSource(editedMs, ps);
+      // a seam or loop hand-over in progress would swap players under the jump
+      stopSeamTimer();
+      seamRunupActiveRef.current = false;
+      loopArmedRef.current = false;
+      if (idle) {
+        idle.pause();
+        setMutedIfChanged(idle, true);
+      }
+      lastAdvanceTimeRef.current = Date.now();
+      trimEndHandledRef.current = false;
+      if (seg !== segIdxRef.current) {
+        pendingJumpRef.current = srcMs;
+        segIdxRef.current = seg;
+        setSegIdx(seg);
+      }
+      try {
+        player.currentTime = srcMs / 1000;
+      } catch {
+        // the player is not ready: it starts from its piece's start as before
+      }
+      const total = totalMs(ps);
+      scrubProgress.setValue(total > 0 ? Math.min(1, editedMs / total) : 0);
+    },
+    [scrubbable, pieces, stopSeamTimer, scrubProgress],
+  );
+
+  // restart: the post starts from the beginning every time it comes back on screen (Reels / TikTok). The first time
+  // it is already at the start.
+  const shownBeforeRef = useRef(false);
+  useEffect(() => {
+    if (!active) return;
+    if (shownBeforeRef.current && scrubbable && playbackReadyRef.current) jumpTo(0);
+    shownBeforeRef.current = true;
+  }, [active, scrubbable, jumpTo]);
+
+  // The bar follows the player (an Animated value: no re-render per frame).
+  useEffect(() => {
+    if (!active || !scrubbable || scrubbing) return;
+    const id = setInterval(() => {
+      const p = activeSlotRef.current === 0 ? videoRefA.current : videoRefB.current;
+      if (!p) return;
+      const ps = pieces();
+      const total = totalMs(ps);
+      if (total <= 0) return;
+      setScrubDurationMs((d) => (Math.abs(d - total) > 50 ? total : d));
+      let t = 0;
+      try {
+        t = p.currentTime * 1000;
+      } catch {
+        return;
+      }
+      scrubProgress.setValue(Math.min(1, sourceToEdited(segIdxRef.current, t, ps) / total));
+    }, 100);
+    return () => clearInterval(id);
+  }, [active, scrubbable, scrubbing, pieces, scrubProgress]);
+
+  const onScrubStart = useCallback(() => {
+    setScrubbing(true);
+    const p = activeSlotRef.current === 0 ? videoRefA.current : videoRefB.current;
+    p?.pause();
+  }, []);
+  const onScrubEnd = useCallback(
+    (ms: number) => {
+      jumpTo(ms);
+      setScrubbing(false);
+    },
+    [jumpTo],
   );
 
   // When video finishes, advance to next segment or loop
@@ -1939,6 +2039,17 @@ export const FeedItem = memo(function FeedItem({
           muted
         />
       </View>
+
+      {scrubbable && (
+        <FeedScrubBar
+          progress={scrubProgress}
+          durationMs={scrubDurationMs}
+          bottom={bottomInset}
+          onScrubStart={onScrubStart}
+          onScrub={jumpTo}
+          onScrubEnd={onScrubEnd}
+        />
+      )}
 
       {/* Bottom-left block — status badge, username, caption, sound row */}
       <View
