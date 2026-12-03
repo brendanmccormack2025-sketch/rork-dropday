@@ -300,6 +300,9 @@ export default function TimelineEditor({
   // while two fingers pinch, the strip does not scroll (the scroll view would take the gesture)
   const [pinching, setPinching] = useState(false);
   pxPerSec = PX_PER_SEC * zoom;
+  // Declared BEFORE the gesture: Reanimated captures the gesture callbacks' variables when the gesture is built, and
+  // zoomRef declared after it was captured as undefined ("Cannot read property 'current' of undefined" on pinch).
+  const zoomRef = useRef(1);
   const pinchStartZoom = useRef(1);
   const lastPinchAtRef = useRef(0);
   const pinch = useMemo(
@@ -328,7 +331,6 @@ export default function TimelineEditor({
         }),
     [],
   );
-  const zoomRef = useRef(1);
   const scrollRef = useRef<ScrollView>(null);
   const containerW = useRef(1);
   const [stripW, setStripW] = useState(0);
@@ -1150,6 +1152,8 @@ export default function TimelineEditor({
                     onSelectClip(layout.clip.id, tapMsInClip(pxToMs(layout.leftPx - EDGE_PAD), layout.durationMs, layout.widthPx, e.nativeEvent.locationX));
                   }}
                   onLongPress={() => {
+                    // only a selected clip can be dragged: an unselected one never moves under a scrolling finger
+                    if (layout.clip.id !== selectedClipId) return;
                     triggerHaptic(Haptics.ImpactFeedbackStyle.Medium);
                     dragOriginRef.current = "pressable";
                     setDragState({
@@ -1297,8 +1301,11 @@ export default function TimelineEditor({
       )}
 
       {/* ── Seam drag handles (outside ScrollView; under the playhead and the markers) ── */}
-      {seams && !dragState &&
+      {/* Only the SELECTED part's two edges can be dragged: with nothing selected the whole strip scrolls freely
+          (the edge handles used to cover it and a timeline drag became an edge drag). */}
+      {seams && !dragState && selectedClipId &&
         seams.handles.map((h) => {
+          if (h.prev?.clipId !== selectedClipId && h.next?.clipId !== selectedClipId) return null;
           const x = EDGE_PAD + msToPx(h.outputMs) - scrollX;
           if (x < -2 * MARKER_TOUCH || x > containerW.current + 2 * MARKER_TOUCH) return null;
           return (

@@ -38,3 +38,8 @@ assert.match(tl, /onSeekRef\.current\(Math\.max\(0, pxToMs\(x\)\)\)/, "the video
 assert.match(edit, /onScrubStart=\{\(\) => setIsPlaying\(false\)\}/, "dragging the strip stops playback");
 assert.match(tl, /const ms = b\.ms \+ Math\.min\(300, Date\.now\(\) - b\.at\)/, "while playing the strip glides");
 console.log("tap-to-seek: drag-the-timeline checks passed");
+// the pinch's refs exist before the gesture is built; only the selected part moves
+assert.ok(tl.indexOf("const zoomRef = useRef(1);") < tl.indexOf("const pinch = useMemo("), "zoomRef is declared before the pinch gesture (it crashed)");
+assert.match(tl, /if \(layout\.clip\.id !== selectedClipId\) return;\n\s*triggerHaptic/, "only a selected clip can be long-press dragged");
+assert.match(tl, /seams && !dragState && selectedClipId &&/, "edge handles only on the selected part");
+console.log("tap-to-seek: selection-only checks passed");
