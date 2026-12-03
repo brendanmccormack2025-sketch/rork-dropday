@@ -16,7 +16,8 @@ import { FeedItem } from "@/components/FeedItem";
 import { theme } from "@/constants/theme";
 import { usePosts, type Post } from "@/providers/PostsProvider";
 import { isPosting, playingIndex, rowKey, scrollTarget } from "@/lib/postingFeed";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { fetchPostLinks } from "@/lib/postLinkOpen";
 import { prefetchReactions } from "@/lib/reactionsQuery";
 
 const { height: SCREEN_H } = Dimensions.get("window");
@@ -165,10 +166,21 @@ export function FeedListView({
     [listH],
   );
 
+  // Post links: one request for the posts loaded so far (links are extra: an error just shows none)
+  const linkIds = useMemo(() => posts.filter((p) => !p._optimistic).map((p) => p.id).sort(), [posts]);
+  const linksQuery = useQuery({
+    queryKey: ["post-links", linkIds.join(",")],
+    queryFn: () => fetchPostLinks(linkIds),
+    enabled: linkIds.length > 0,
+    staleTime: 60_000,
+  });
+  const links = linksQuery.data;
+
   const renderItem = useCallback(
     ({ item, index }: { item: Post; index: number }) => (
       <FeedItem
         post={item}
+        link={links?.[item.id] ?? item.link ?? null}
         active={index === playingIndex(posts, activeIndex, screenFocused)}
         bottomInset={overlayInset}
         itemHeight={listH}
@@ -178,7 +190,7 @@ export function FeedListView({
         onDismiss={() => removeOptimisticPost(item._optimistic?.tempId ?? "")}
       />
     ),
-    [posts, activeIndex, screenFocused, retryOptimisticPost, removeOptimisticPost, overlayInset, listH, onSharePost, onReactionsPost],
+    [posts, activeIndex, screenFocused, retryOptimisticPost, removeOptimisticPost, overlayInset, listH, onSharePost, onReactionsPost, links],
   );
 
   const safeInitialIndex = Math.max(0, Math.min(initialIndex, posts.length - 1));

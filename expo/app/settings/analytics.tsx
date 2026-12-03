@@ -9,6 +9,7 @@ import { BarChart3, ChevronLeft } from "lucide-react-native";
 import { theme } from "@/constants/theme";
 import UiText from "@/components/UiText";
 import { supabase } from "@/lib/supabase";
+import { fetchMyLinkTaps } from "@/lib/postLinkOpen";
 import { useAuth } from "@/providers/AuthProvider";
 import {
   VERDICT_LABEL,
@@ -60,6 +61,14 @@ export default function AnalyticsScreen() {
     },
   });
 
+  // link taps per post (post links): only posts that had a link have any
+  const { data: taps = {} } = useQuery({
+    queryKey: ["link-taps", user?.id],
+    enabled: !!user?.id,
+    staleTime: 30_000,
+    queryFn: () => fetchMyLinkTaps(null),
+  });
+
   const totals = useMemo(() => summarize(rows), [rows]);
   const shown = useMemo(() => filterResults(rows, filter), [rows, filter]);
 
@@ -95,6 +104,11 @@ export default function AnalyticsScreen() {
           <Stat value={item.liked} label="liked" />
           <Stat value={item.reacted} label="reacted" />
         </View>
+        {taps[item.post_id] ? (
+          <UiText style={styles.date}>
+            {taps[item.post_id]} {taps[item.post_id] === 1 ? "person" : "people"} tapped your link
+          </UiText>
+        ) : null}
         {tip ? <UiText style={styles.tip}>{tip}</UiText> : null}
       </Pressable>
     );

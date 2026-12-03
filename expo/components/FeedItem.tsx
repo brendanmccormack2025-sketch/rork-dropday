@@ -69,6 +69,9 @@ import {
 import { uploadLabel } from "@/lib/postingFeed";
 import OverlayText from "@/components/OverlayText";
 import FeedScrubBar from "@/components/FeedScrubBar";
+import PostLinkPill from "@/components/PostLinkPill";
+import { openPostLink } from "@/lib/postLinkOpen";
+import { inSpotlight, type PostLink } from "@/lib/postLink";
 import { canScrub, editedToSource, feedPieces, sourceToEdited, totalMs } from "@/lib/feedScrub";
 import { savePostToRoll } from "@/lib/exportEdit";
 import { effectiveFontSize } from "@/lib/textOverlayStyle";
@@ -314,8 +317,11 @@ export const FeedItem = memo(function FeedItem({
   onDismiss,
   bottomInset = TAB_BAR_HEIGHT,
   itemHeight,
+  link = null,
 }: {
   post: Post;
+  /** The post's promo link (tangerine pill; a spotlight card in the last seconds). */
+  link?: PostLink | null;
   active: boolean;
   onShare: () => void;
   onReactions: () => void;
@@ -1252,6 +1258,19 @@ export const FeedItem = memo(function FeedItem({
     return feedPieces(post.trim_data, sourceMs, allSegments.length);
   }, [post.trim_data, allSegments.length, playerA]);
   const [scrubDurationMs, setScrubDurationMs] = useState(0);
+  const [linkSpotlight, setLinkSpotlight] = useState(false);
+  const hasLinkRef = useRef(false);
+  hasLinkRef.current = !!link;
+  const handleOpenLink = useCallback(() => {
+    if (!link) return;
+    openPostLink({
+      postId: post.id,
+      url: link.url,
+      isOwner,
+      onOpen: () => setIsPaused(true),
+      onClose: () => setIsPaused(false),
+    });
+  }, [link, post.id, isOwner]);
   const jumpTo = useCallback(
     (editedMs: number) => {
       if (!scrubbable) return;
@@ -1312,10 +1331,19 @@ export const FeedItem = memo(function FeedItem({
       } catch {
         return;
       }
-      scrubProgress.setValue(Math.min(1, sourceToEdited(segIdxRef.current, t, ps) / total));
+      const edited = sourceToEdited(segIdxRef.current, t, ps);
+      scrubProgress.setValue(Math.min(1, edited / total));
+      // the link's spotlight moment: the last seconds of the video (state changes only when it flips)
+      if (hasLinkRef.current) {
+        const on = inSpotlight(edited, total);
+        setLinkSpotlight((v) => (v === on ? v : on));
+      }
     }, 100);
     return () => clearInterval(id);
   }, [active, scrubbable, scrubbing, pieces, scrubProgress]);
+  useEffect(() => {
+    if (!active) setLinkSpotlight(false);
+  }, [active]);
 
   const onScrubStart = useCallback(() => {
     setScrubbing(true);
@@ -2078,6 +2106,7 @@ export const FeedItem = memo(function FeedItem({
             {trialNote.body ? <UiText style={styles.trialNoteBody}>{trialNote.body}</UiText> : null}
           </View>
         ) : null}
+        {link && !post._optimistic ? <PostLinkPill link={link} spotlight={linkSpotlight} onPress={handleOpenLink} /> : null}
         <View style={styles.userRow}>
           <Pressable onPress={openCreatorProfile} hitSlop={4}>
             <UiText style={styles.username}>

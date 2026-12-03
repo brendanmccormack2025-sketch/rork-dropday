@@ -15,6 +15,7 @@
 # a normal post skips the test and may reach people the creator knows (never the hide list). Builds on tryal-friends' feed.
 # migration-trial-results.sql runs after it: every verdict's numbers kept privately for the creator's Analytics.
 # migration-phone-auth.sql runs LAST: phone sign-up only (set up Twilio Verify in Supabase first).
+# migration-post-links.sql runs LAST: one promo link per post (tangerine pill + last-4-seconds spotlight), taps.
 # migration-tryal-rounds.sql runs after it: "Let strangers decide" (every post tested; switch OFF lets
 # known people watch) and rounds of views after surviving (cron 'tryal-rounds').
 #
@@ -47,6 +48,7 @@ migration-trial-per-post.sql
 migration-trial-results.sql
 migration-tryal-rounds.sql
 migration-phone-auth.sql
+migration-post-links.sql
 
 # ── NOT run by ship.sh, on purpose ───────────────────────────────────────────────────────────────────────────────
 # Baseline, applied once when the database was created. Re-running them would put OLDER definitions back over newer

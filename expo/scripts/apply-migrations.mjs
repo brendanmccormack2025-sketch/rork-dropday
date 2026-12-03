@@ -26,7 +26,7 @@ const REF = process.env.SUPABASE_PROJECT_REF || "tfdjymogbtfavdzgfqas";
 const TOKEN = (process.env.SUPABASE_ACCESS_TOKEN || "").replace(/\s+/g, "");
 const MAX_BYTES = 1_000_000;
 
-export const FILES = ["migration-live-snapshot.sql", "migration-known-connections.sql", "migration-stranger-only.sql", "migration-spotlight.sql", "migration-harassment.sql", "migration-recovery.sql", "migration-sanctions.sql", "migration-tryal-friends.sql", "migration-trial-per-post.sql", "migration-trial-results.sql", "migration-tryal-rounds.sql", "migration-phone-auth.sql"];
+export const FILES = ["migration-live-snapshot.sql", "migration-known-connections.sql", "migration-stranger-only.sql", "migration-spotlight.sql", "migration-harassment.sql", "migration-recovery.sql", "migration-sanctions.sql", "migration-tryal-friends.sql", "migration-trial-per-post.sql", "migration-trial-results.sql", "migration-tryal-rounds.sql", "migration-phone-auth.sql", "migration-post-links.sql"];
 export const PEPPER_QUERY = "select count(*)::int as n from vault.decrypted_secrets where name = 'trial_contact_pepper' and coalesce(decrypted_secret, '') <> ''";
 export const PEPPER_HELP = `The Vault secret 'trial_contact_pepper' does not exist, so nothing was applied.
 Create it once in the Supabase SQL editor (use a long random value and never change it afterwards, or every stored hash stops matching):

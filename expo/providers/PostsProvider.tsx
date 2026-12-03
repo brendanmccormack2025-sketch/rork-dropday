@@ -21,6 +21,7 @@ import {
   postingBlockedKind,
 } from "@/lib/creatorStatus";
 import { supabase, supabaseUrl, supabaseAnonKey } from "@/lib/supabase";
+import { savePostLink } from "@/lib/postLinkOpen";
 import { readFeedRows, type EngineFeedRow } from "@/lib/trialEngine";
 import { isOnOwnProfilePost } from "@/lib/profileVisibility";
 import { stagedCopiesToDelete } from "@/lib/storageCleanupCore";
@@ -80,6 +81,8 @@ export type Post = {
    * still climbing, stopped ('peaked') or passed the last round ('top'). Only on feed posts. */
   climb_round?: number | null;
   climb_status?: "climbing" | "peaked" | "top" | null;
+  /** The post's promo link (post_links; the feed fetches it per page, a new post carries its own). */
+  link?: { url: string; label: string | null; sponsored: boolean } | null;
   /** Set by get_feed_engine on a Spotlight post the viewer is eligible for (the label is "Spotlight · <category>"); never stored. */
   spotlight_category?: string | null;
   /** Lifecycle timestamps (set server-side). */
@@ -1769,6 +1772,8 @@ export const [PostsProvider, usePosts] = createContextHook(() => {
       followerVisibility?: boolean;
       /** Put it on Tryal (stranger-only test). false = a normal post: no test, may reach people the creator knows. Default true. */
       onTrial?: boolean;
+      /** The post's promo link (root posts only); saved right after the post. A refusal never fails the post. */
+      link?: { url: string; label: string | null; sponsored: boolean } | null;
       /** Temporary file (a rendered mp4) to delete once the post is saved. */
       cleanupUri?: string;
       /** Used if uploading `uri` (the rendered file) fails: post the source clips the old way. */
@@ -2114,6 +2119,17 @@ export const [PostsProvider, usePosts] = createContextHook(() => {
         throw new Error("Database insert completed but returned no row data. The post may not have been saved.");
       }
 
+      // The promo link (post_links): saved after the post; if the server refuses it, the post stays up without it.
+      let savedLink: { url: string; label: string | null; sponsored: boolean } | null = null;
+      if (input.link && !input.parentPostId) {
+        try {
+          await savePostLink(insData.id as string, input.link);
+          savedLink = input.link;
+        } catch (e) {
+          console.warn("[createPost] link not saved", (e as Error)?.message);
+        }
+      }
+
       if (input.draftId) {
         await deleteDraftProject(input.draftId);
       }
@@ -2155,6 +2171,7 @@ export const [PostsProvider, usePosts] = createContextHook(() => {
         comment_count: 0,
         reaction_count: 0,
         profile: null,
+        link: savedLink,
       } as Post;
     },
     onSuccess: (newPost, variables) => {

@@ -184,6 +184,9 @@ const clipUnderPlayhead = (clips: readonly DraftClip[], atMs: number) => clipUnd
 import GuardedTimeline from "@/components/GuardedTimeline";
 import { useUndoRedo } from "@/hooks/useUndoRedo";
 import TextOverlayEditor from "@/components/TextOverlayEditor";
+import PostLinkSheet from "@/components/PostLinkSheet";
+import type { PostLink } from "@/lib/postLink";
+import { Link as LinkIcon } from "lucide-react-native";
 import { NEW_TEXT_FONT_SIZE, appearancePatch, applyTextEdit, cycleLook, editorStateOf, resolveAppearance, type EditorAppearance } from "@/lib/textLook";
 import DraggableTextOverlay, {
   BG_STYLES,
@@ -535,6 +538,9 @@ export default function EditScreen() {
   const followerVisibility = false;
   // Per-post Tryal: off by default; when on, only strangers see it and it has to survive.
   const [onTrial, setOnTrial] = useState<boolean>(false);
+  // the post's promo link (root posts only): a tangerine pill on the post, spotlighted in its last seconds
+  const [postLink, setPostLink] = useState<PostLink | null>(null);
+  const [linkSheetOpen, setLinkSheetOpen] = useState(false);
 
   // ── Drag-to-trash tracking ───────────────────────────────────────────────
   const [dragOverlayInfo, setDragOverlayInfo] = useState<{
@@ -4724,6 +4730,7 @@ export default function EditScreen() {
         isMature,
         followerVisibility,
         onTrial: reactingTo ? undefined : onTrial,
+        link: reactingTo ? null : postLink,
         cleanupUri: rendered?.uri,
         // If the rendered file cannot be uploaded: the old way, from the source clips.
         renderedFallback: rendered
@@ -4806,7 +4813,7 @@ export default function EditScreen() {
       setUploading(false);
       // DO NOT re-throw and DO NOT navigate.
     }
-  }, [clips, draftId, textOverlays, isMature, followerVisibility, onTrial, createPost, addOptimisticPost, updateOptimisticProgress, generateThumbnail, router, reactingTo, rootDropId, user?.id]);
+  }, [clips, draftId, textOverlays, isMature, followerVisibility, onTrial, postLink, createPost, addOptimisticPost, updateOptimisticProgress, generateThumbnail, router, reactingTo, rootDropId, user?.id]);
 
   useEffect(() => { executeSaveDraftRef.current = executeSaveDraft; }, [executeSaveDraft]);
   // Assigned during render (not in an effect) so it is never a render behind: Post uses it after waiting for captions.
@@ -5557,6 +5564,31 @@ export default function EditScreen() {
               />
             </View>
           )}
+          {!reactingTo && (
+            <Pressable
+              style={styles.matureRow}
+              onPress={() => setLinkSheetOpen(true)}
+              accessibilityRole="button"
+              accessibilityLabel={postLink ? "Edit link" : "Add a link"}
+            >
+              <View style={styles.matureLabelWrap}>
+                <UiText style={styles.matureLabel}>{postLink ? "Link added" : "Add a link"}</UiText>
+                <UiText style={styles.matureHint} numberOfLines={1}>
+                  {postLink ? postLink.url.replace(/^https:\/\//, "") : "Promote a video, shop, music or tickets."}
+                </UiText>
+              </View>
+              <LinkIcon size={20} color={postLink ? theme.accent : theme.textMuted} />
+            </Pressable>
+          )}
+          <PostLinkSheet
+            visible={linkSheetOpen}
+            value={postLink}
+            onSave={(l) => {
+              setPostLink(l);
+              setLinkSheetOpen(false);
+            }}
+            onClose={() => setLinkSheetOpen(false)}
+          />
           <View style={styles.matureRow}>
             <View style={styles.matureLabelWrap}>
               <UiText style={styles.matureLabel}>Mark as mature content</UiText>
