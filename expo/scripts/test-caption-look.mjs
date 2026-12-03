@@ -35,17 +35,17 @@ const PALETTE_ROWS = [["white", "#FFFFFF"], ["black", "#000000"], ["red", "#E829
 eq("backgrounds: the shared palette, the two semi-transparent ones, then None", CAPTION_BACKGROUNDS.map((b) => [b.id, b.color]), [...PALETTE_ROWS, ["black-60", "#00000099"], ["white-60", "#FFFFFF99"], ["none", null]]);
 eq("text colors: the shared palette, same order (every id the old sheet stored is still there)", CAPTION_TEXT_COLORS.map((b) => [b.id, b.color]), PALETTE_ROWS);
 eq("the ids older styles stored still resolve to the same colors", ["white", "black", "yellow", "red", "blue"].map((id) => CAPTION_TEXT_COLORS.find((c) => c.id === id).color), ["#FFFFFF", "#000000", "#FFD400", "#E8291C", "#1E5BFF"]);
-eq("the defaults: the Reels / TikTok look, black on white", DEFAULT_CAPTION_LOOK, { fontId: "trial", textColor: "black", backgroundColor: "white" });
+eq("the defaults: no background, white text", DEFAULT_CAPTION_LOOK, { fontId: "trial", textColor: "white", backgroundColor: "none" });
 
 // ── the default style changes nothing ──
 {
   const preset = resolveOverlayStyle("caption", "trial");
-  // a styled caption with no look chosen: the preset with the new default colors (black on a white box)
+  // a styled caption with no look chosen: the preset with the new default colors (white text, no background)
   const today = JSON.stringify({ ...preset, fadeInMs: 1, fadeOutMs: 1 });
   eq("no style: the render spec is the preset's own JSON, byte for byte", JSON.stringify(spec(undefined)), today);
-  eq("the default box with no look: the preset in black on white", JSON.stringify(spec(defaultCaptionStyle())), today);
+  eq("the default box with no look: the preset (white, no background)", JSON.stringify(spec(defaultCaptionStyle())), today);
   eq("the default box with the default look spelled out: the same", JSON.stringify(spec({ ...defaultCaptionStyle(), ...DEFAULT_CAPTION_LOOK })), today);
-  eq("...and it has no fontName and no shadow keys", ["fontName" in spec(defaultCaptionStyle()), "shadow" in spec(defaultCaptionStyle())], [false, false]);
+  eq("...and it has no fontName, a shadow (white text with no box) and no background", ["fontName" in spec(defaultCaptionStyle()), spec(defaultCaptionStyle()).shadow, "backgroundColor" in spec(defaultCaptionStyle())], [false, true, false]);
   eq("unknown ids fall back to the Trial look", JSON.stringify(spec({ ...defaultCaptionStyle(), fontId: "nope", textColor: "nope", backgroundColor: "nope" })), today);
 }
 

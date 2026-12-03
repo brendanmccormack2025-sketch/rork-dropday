@@ -102,7 +102,7 @@ export function availableCaptionFonts(supportsFont: boolean, embedded: EmbeddedF
 }
 
 /** The default font of text overlays and captions: Montserrat Bold was the old default. */
-export const DEFAULT_CAPTION_LOOK = { fontId: SYSTEM_FONT_ID, textColor: "black", backgroundColor: "white" };
+export const DEFAULT_CAPTION_LOOK = { fontId: SYSTEM_FONT_ID, textColor: "white", backgroundColor: "none" };
 
 /** The family to draw a PostScript font name with in JS: the registered family, else the name itself. */
 export function previewFontFamily(fontName: string): string {
@@ -185,9 +185,10 @@ export function fontPreset(fontId?: string): CaptionFontPreset {
 /** Unknown or missing ids give the Trial look. Colors are used exactly as chosen. */
 export function resolveCaptionLook(look: CaptionLookInput | null | undefined): ResolvedLook {
   const font = fontPreset(look?.fontId);
-  // Defaults (Dec 2026): the Reels / TikTok look, black text on a white box per line (was white on black)
-  const text = CAPTION_TEXT_COLORS.find((c) => c.id === look?.textColor) ?? CAPTION_TEXT_COLORS.find((c) => c.id === "black")!;
-  const bg = CAPTION_BACKGROUNDS.find((c) => c.id === look?.backgroundColor) ?? CAPTION_BACKGROUNDS.find((c) => c.id === "white")!;
+  // Defaults (Dec 3 2026): no background, white text with the soft shadow (the TikTok auto-caption look); a box is
+  // something the creator picks. (Briefly black on a white box; before that white on black.)
+  const text = CAPTION_TEXT_COLORS.find((c) => c.id === look?.textColor) ?? CAPTION_TEXT_COLORS.find((c) => c.id === "white")!;
+  const bg = CAPTION_BACKGROUNDS.find((c) => c.id === look?.backgroundColor) ?? CAPTION_BACKGROUNDS.find((c) => c.id === "none")!;
   const textHex = text.color!;
   // the background colour under the text, for the hint: a semi-transparent one counts as its colour
   const bgSolid = bg.color === null ? null : `#${bg.color.slice(1, 7)}`;

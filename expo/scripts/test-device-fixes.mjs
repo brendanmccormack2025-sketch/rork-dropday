@@ -34,9 +34,9 @@ const w = (text, startMs, endMs) => ({ text, startMs, endMs });
   ok("rounded corners (about 0.3 em)", trial.cornerRadius > 0 && Math.abs(trial.cornerRadius - 0.3 * trial.fontSize) < 1);
 
   const cap = (look, caps) => JSON.parse(toRenderJson({ version: 1, clips: [], overlays: captionLinesToEditOverlays(buildCaptionLines([w("Break my lease", 0, 900)], {}, [{ startMs: 0, endMs: 1000 }], look), look) }, caps)).overlays[0];
-  const def = cap(usableCaptionStyle(undefined, true), { supportsFont: true, supportsTextBox: true });
+  const def = cap({ ...usableCaptionStyle(undefined, true), backgroundColor: "white" }, { supportsFont: true, supportsTextBox: true });
   ok("the render JSON keeps the transcript's casing: no uppercase flag, text as spoken", def.styleSpec.uppercase === undefined && def.text === "Break my lease");
-  eq("padding in the export render: 0.5 em across, 0.3 em down, line height 1.15 em", [def.styleSpec.backgroundPaddingX / def.styleSpec.fontSize, def.styleSpec.backgroundPaddingY / def.styleSpec.fontSize, def.styleSpec.lineHeight], [TEXT_PAD_X_EM, TEXT_PAD_Y_EM, TEXT_LINE_HEIGHT_EM]);
+  eq("padding in the export render (a caption with a box): 0.3 em across, 0.3 em down, line height 1.15 em", [def.styleSpec.backgroundPaddingX / def.styleSpec.fontSize, def.styleSpec.backgroundPaddingY / def.styleSpec.fontSize, def.styleSpec.lineHeight], [TEXT_PAD_X_EM, TEXT_PAD_Y_EM, TEXT_LINE_HEIGHT_EM]);
   const caps = cap(withCaptionLook(undefined, { uppercase: true }), { supportsFont: true, supportsTextBox: true });
   eq("ALL CAPS is an option: uppercase goes to the render", caps.styleSpec.uppercase, true);
   eq("the preview spec follows the same option", [styledSpec(withCaptionLook(undefined, { uppercase: true })).uppercase, styledSpec(defaultCaptionStyle()).uppercase], [true, undefined]);

@@ -59,7 +59,7 @@ const textSpec = (supportsFont) => JSON.parse(toRenderJson({ version: 1, clips: 
   eq("capable build, nothing chosen: the default box with Classic", none, { ...defaultCaptionStyle(), fontId: "classic" });
   eq("capable build: the render JSON carries fontName Montserrat-ExtraBold", captionSpec(none).fontName, "Montserrat-ExtraBold");
   eq("capable build: the preview spec has the same fontName", styledSpec(none).fontName, "Montserrat-ExtraBold");
-  eq("capable build: black on white (Reels / TikTok), rounded", [captionSpec(none).color, captionSpec(none).backgroundColor, captionSpec(none).cornerRadius], ["#000000", "#FFFFFF", 11]);
+  eq("capable build: white text, no background, with a shadow", [captionSpec(none).color, captionSpec(none).backgroundColor ?? null, captionSpec(none).shadow], ["#FFFFFF", null, true]);
   eq("capable build: a chosen font is kept", usableCaptionStyle(withCaptionLook(undefined, { fontId: "futura" }), true).fontId, "futura");
   eq("capable build: a chosen system font (Trial) is kept", captionSpec(usableCaptionStyle(withCaptionLook(undefined, { fontId: "trial" }), true)).fontName, undefined);
   eq("capable build: a stored style without a font gets Classic, size and place kept",
@@ -92,7 +92,7 @@ const textSpec = (supportsFont) => JSON.parse(toRenderJson({ version: 1, clips: 
   const r = resetCaptionLook(edited, true);
   eq("Reset (capable build): Classic, default colors, size and place kept", r, { scale: 1.4, yCenter: 0.5, xCenter: 0.5, fontId: "classic" });
   const spec = captionSpec(usableCaptionStyle(r, true));
-  eq("Reset renders Montserrat, black text, rounded white background", [spec.fontName, spec.color, spec.backgroundColor, spec.cornerRadius > 0], ["Montserrat-ExtraBold", "#000000", "#FFFFFF", true]);
+  eq("Reset renders Montserrat, white text, no background", [spec.fontName, spec.color, spec.backgroundColor ?? null], ["Montserrat-ExtraBold", "#FFFFFF", null]);
   eq("Reset (old build): the same as before", resetCaptionLook(edited), { scale: 1.4, yCenter: 0.5, xCenter: 0.5 });
 }
 

@@ -147,9 +147,9 @@ function ok(name, cond) { eq(name, !!cond, true); }
   ok("render JSON of the default caption includes cornerRadius", json.overlays[0].styleSpec.cornerRadius === 11);
   ok("render JSON of the default text overlay includes cornerRadius", json.overlays[1].styleSpec.cornerRadius === 21);
   // Nothing else changed: the old specs with only these numbers put back are exactly today's.
-  eq("Trial caption: the new default (smaller, normal case, lower, rounded)",
+  eq("Trial caption: the new default (white text with a shadow, no background)",
     json.overlays[0].styleSpec,
-    { fontSize: 38, fontWeight: "heavy", color: "#000000", backgroundColor: "#FFFFFF", backgroundPadding: 18, cornerRadius: 11, yCenter: 0.72, maxWidth: 0.86, fadeInMs: 1, fadeOutMs: 1 });
+    { fontSize: 38, fontWeight: "heavy", color: "#FFFFFF", shadow: true, backgroundPadding: 18, cornerRadius: 11, yCenter: 0.72, maxWidth: 0.86, fadeInMs: 1, fadeOutMs: 1 });
   eq("default text style: only padding and corner differ from before",
     (({ backgroundPadding, cornerRadius, ...rest }) => rest)(json.overlays[1].styleSpec),
     { fontSize: 84, fontWeight: "black", color: "#FFFFFF", yCenter: 0.22, uppercase: true, shadow: true, letterSpacing: 1, fadeInMs: 150, fadeOutMs: 150 });

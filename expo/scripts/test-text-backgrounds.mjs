@@ -59,9 +59,10 @@ const read = (p) => readFileSync(new URL(p, import.meta.url), "utf8");
   eq("text overlays use them (editor and feed share textLayout)", [l.padX / l.fontSize, l.padY / l.fontSize, l.cornerRadius / l.fontSize].map((x) => Math.round(x * 1000) / 1000), [TEXT_PAD_X_EM, TEXT_PAD_Y_EM, TEXT_RADIUS_EM]);
   eq("and the same numbers", [TEXT_PAD_X_EM, TEXT_PAD_Y_EM, TEXT_RADIUS_EM], [0.3, 0.06, 0.14]);
   const trial = resolveOverlayStyle("caption", "trial");
-  const modern = withTextBox(trial, true, true);
-  eq("captions on 1.0.4: 0.3 em across, 0.06 em down, per-line backgrounds", [modern.backgroundPaddingX / modern.fontSize, modern.backgroundPaddingY / modern.fontSize, modern.lineBackground].map((x) => typeof x === "number" ? Math.round(x * 1000) / 1000 : x), [0.3, 0.06, true]);
-  const j = (caps) => JSON.parse(toRenderJson({ version: 1, clips: [], overlays: captionLinesToEditOverlays(buildCaptionLines([{ text: "break my lease", startMs: 0, endMs: 900 }], {}, [{ startMs: 0, endMs: 1000 }])) }, caps)).overlays[0].styleSpec;
+  const modern = withTextBox({ ...trial, backgroundColor: "#FFFFFF" }, true, true);
+  eq("captions with a box on 1.0.4: 0.3 em across, 0.06 em down, per-line backgrounds", [modern.backgroundPaddingX / modern.fontSize, modern.backgroundPaddingY / modern.fontSize, modern.lineBackground].map((x) => typeof x === "number" ? Math.round(x * 1000) / 1000 : x), [0.3, 0.06, true]);
+  const boxed = { ...defaultCaptionStyle(), backgroundColor: "white" }; // a caption whose creator picked a box
+  const j = (caps) => JSON.parse(toRenderJson({ version: 1, clips: [], overlays: captionLinesToEditOverlays(buildCaptionLines([{ text: "break my lease", startMs: 0, endMs: 900 }], {}, [{ startMs: 0, endMs: 1000 }], boxed), boxed) }, caps)).overlays[0].styleSpec;
   eq("build 39: no per-line key, no new padding keys: one box hugging the widest line", [j({}).lineBackground, j({}).backgroundPaddingX], [undefined, undefined]);
   eq("1.0.4 with the capability: lineBackground in the render JSON", j({ supportsTextBox: true, supportsLineBackgrounds: true }).lineBackground, true);
   eq("1.0.4 text box without per-line support: still no lineBackground", j({ supportsTextBox: true }).lineBackground, undefined);
