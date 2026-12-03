@@ -11,6 +11,13 @@
 export const BG_PAD_X_EM = 0.3;    // Reels: tight boxes that hug the text (was 0.42 / 0.16 / 0.2, before that 0.6 / 0.35 / 0.3)
 export const BG_PAD_Y_EM = 0.06;
 export const BG_RADIUS_EM = 0.14;
+/**
+ * How far the words of a text overlay sit lower than the middle of their line (ems). A line box leaves room for
+ * descenders (g, y, p), so words without them looked high in their box with a band of empty background underneath.
+ * Moved down by this much, the space above the capitals equals the space below the baseline, and descenders still
+ * fit inside the box.
+ */
+export const TEXT_OPTICAL_SHIFT_EM = 0.1;
 
 export type LineBox = {
   /** Width of the line's text in px. */

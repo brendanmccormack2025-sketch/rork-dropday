@@ -31,6 +31,8 @@ type Props = {
    * drawn, so with a background it falls around the box. Captions use it so the preview matches the burned-in video.
    */
   shadow?: { opacity: number; radius: number; offsetY: number } | null;
+  /** Moves the words (not the box) down by this many points, so they look centred in their box. */
+  textShiftY?: number;
   onLayout?: (e: LayoutChangeEvent) => void;
   children?: React.ReactNode;
 };
@@ -41,7 +43,7 @@ type Props = {
  * (onTextLayout) and draws the background from them (lib/lineBackground.ts), never wider than the widest line
  * plus padding. The same component draws the editor's and the feed's text overlays and the captions.
  */
-export default function HuggingText({ text, textStyle, padX, padY, radius, background, maxWidth, mode, hidden, outline, shadow, onLayout, children }: Props) {
+export default function HuggingText({ text, textStyle, padX, padY, radius, background, maxWidth, mode, hidden, outline, shadow, textShiftY = 0, onLayout, children }: Props) {
   const key = `${text}|${textStyle.fontSize}|${textStyle.fontFamily ?? ""}|${textStyle.fontWeight ?? ""}|${maxWidth}|${textStyle.letterSpacing ?? 0}`;
   const [measured, setMeasured] = useState<{ key: string; widths: number[]; lines: LineInfo[] } | null>(null);
   const last = useRef<number[]>([]);
@@ -90,11 +92,11 @@ export default function HuggingText({ text, textStyle, padX, padY, radius, backg
           </Svg>
         </View>
       )}
-      {outline && fresh && measured ? <OutlineLayer measured={measured.lines} textStyle={textStyle} padX={padX} padY={padY} textWidth={textWidth ?? 0} outline={outline} /> : null}
+      {outline && fresh && measured ? <OutlineLayer measured={measured.lines} textStyle={textStyle} padX={padX} padY={padY + textShiftY} textWidth={textWidth ?? 0} outline={outline} /> : null}
       <Text
         allowFontScaling={false}
         onTextLayout={onTextLayout}
-        style={[textStyle, styles.text, outline ? styles.transparent : null, textWidth ? { width: textWidth } : null]}
+        style={[textStyle, styles.text, outline ? styles.transparent : null, textWidth ? { width: textWidth } : null, textShiftY ? { transform: [{ translateY: textShiftY }] } : null]}
       >
         {text}
       </Text>

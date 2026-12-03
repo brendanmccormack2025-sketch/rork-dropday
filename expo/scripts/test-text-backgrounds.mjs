@@ -6,7 +6,7 @@
  *   node --experimental-strip-types scripts/test-text-backgrounds.mjs
  */
 import { readFileSync } from "node:fs";
-import { BG_PAD_X_EM, BG_PAD_Y_EM, BG_RADIUS_EM, backgroundGeometry, pathPoints } from "../lib/lineBackground.ts";
+import { BG_PAD_X_EM, BG_PAD_Y_EM, BG_RADIUS_EM, TEXT_OPTICAL_SHIFT_EM, backgroundGeometry, pathPoints } from "../lib/lineBackground.ts";
 import { TEXT_PAD_X_EM, TEXT_PAD_Y_EM, TEXT_RADIUS_EM, textLayout } from "../lib/feedLayout.ts";
 import { toRenderJson, withTextBox, resolveOverlayStyle } from "../lib/editStyles.ts";
 import { CAPTION_STYLE_CONFIG, settleCaptionStyle, defaultCaptionStyle } from "../lib/transcription/captionStyle.ts";
@@ -115,5 +115,16 @@ const read = (p) => readFileSync(new URL(p, import.meta.url), "utf8");
   eq("the export render carries the pinched size (38 x 1.6)", Math.round(spec.fontSize * 100) / 100, 60.8);
 }
 
+{
+  // TikTok Sans SemiBold: capitals 0.722 em, descender 0.212 em. Measured on a phone: 0.15 em above the capitals and
+  // 0.37 em below the baseline in a 1.15 em line + 0.06 em padding. Shifted down, both gaps are ~0.25 em and a "g" fits.
+  const above = 0.15 + TEXT_OPTICAL_SHIFT_EM, below = 0.37 - TEXT_OPTICAL_SHIFT_EM;
+  ok("the words sit in the middle of their box (space above the capitals ~ space below the baseline)", Math.abs(above - below) < 0.03);
+  ok("and a descender still fits inside the box", below - 0.212 > 0.03);
+  const { readFileSync: rf } = await import("node:fs");
+  const ov = rf(new URL("../components/OverlayText.tsx", import.meta.url), "utf8");
+  const ed = rf(new URL("../components/TextOverlayEditor.tsx", import.meta.url), "utf8");
+  ok("the feed / Preview overlay and the editor field both move the words, not the box", /textShiftY=\{layout\.fontSize \* TEXT_OPTICAL_SHIFT_EM\}/.test(ov) && /top: padY \+ shiftY, bottom: padY - shiftY/.test(ed));
+}
 console.log(failed ? `\n${failed} failed` : "\nall passed");
 process.exit(failed ? 1 : 0);

@@ -28,7 +28,7 @@ import { NONE_ID, STYLE_TABS, TAB_LABEL, overlayPick, overlaySelected, overlaySt
 import { hexToRgba } from "@/lib/palette";
 import { theme } from "@/constants/theme";
 import HuggingText from "@/components/HuggingText";
-import { BG_PAD_X_EM, BG_PAD_Y_EM, BG_RADIUS_EM } from "@/lib/lineBackground";
+import { BG_PAD_X_EM, BG_PAD_Y_EM, BG_RADIUS_EM, TEXT_OPTICAL_SHIFT_EM } from "@/lib/lineBackground";
 import { PANEL_GAP, PANEL_PAD, PANEL_ROW_H } from "@/lib/textEditorLayout";
 
 const PLACEHOLDER = "Type something…";
@@ -132,6 +132,7 @@ export default function TextOverlayEditor({
   const padX = BG_PAD_X_EM * FIELD_FONT_SIZE;
   const padY = BG_PAD_Y_EM * FIELD_FONT_SIZE;
   const radius = BG_RADIUS_EM * FIELD_FONT_SIZE;
+  const shiftY = TEXT_OPTICAL_SHIFT_EM * FIELD_FONT_SIZE;
   // The invisible mirror sizes the box (and the per-line background); a trailing newline still takes a line.
   const mirrorText = text.length === 0 ? PLACEHOLDER : text.endsWith("\n") ? `${text} ` : text;
   const fieldFont = { fontFamily: family, fontSize: FIELD_FONT_SIZE, lineHeight: FIELD_LINE_HEIGHT };
@@ -207,7 +208,7 @@ export default function TextOverlayEditor({
               onChangeText={setText}
               placeholder={PLACEHOLDER}
               placeholderTextColor="rgba(255,255,255,0.55)"
-              style={[styles.field, fieldFont, fieldShadow, { left: padX, right: padX, top: padY, bottom: padY, color: look.textColor }]}
+              style={[styles.field, fieldFont, fieldShadow, { left: padX, right: padX, top: padY + shiftY, bottom: padY - shiftY, color: look.textColor }]}
               maxLength={100}
               multiline
               scrollEnabled={false}

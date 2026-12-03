@@ -4,6 +4,7 @@ import { isLoaded } from "expo-font";
 
 import HuggingText from "@/components/HuggingText";
 import { overlayFont, type TextLayout } from "@/lib/feedLayout";
+import { TEXT_OPTICAL_SHIFT_EM } from "@/lib/lineBackground";
 import { resolveAppearance, rgbaOf, shadowOf, type LookSource } from "@/lib/textLook";
 
 /** "#RRGGBB" and an opacity -> "rgba(r,g,b,a)". */
@@ -55,6 +56,7 @@ export default function OverlayText({ text, look, layout, onLayout, hidden, chil
       padY={layout.padY}
       radius={layout.cornerRadius}
       mode="lines"
+      textShiftY={layout.fontSize * TEXT_OPTICAL_SHIFT_EM}
       background={boxed ? withOpacity(a.boxColor as string, a.boxOpacity) : null}
       outline={a.stroke ? { fill: a.textColor, color: a.stroke.color, reach: a.stroke.em * layout.fontSize, shadow: a.shadow } : null}
       textStyle={{ ...font, fontSize: layout.fontSize, lineHeight: layout.lineHeight, color: a.textColor, ...shadow }}
