@@ -209,7 +209,7 @@ const styles = StyleSheet.create({
   option: { backgroundColor: theme.card, borderRadius: 22, borderWidth: 2, borderColor: "transparent", overflow: "hidden", shadowColor: "#000", shadowOpacity: 0.06, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 2 },
   optionSelected: { borderColor: theme.accent, backgroundColor: "#FFF7F5" },
   optionHead: { flexDirection: "row", alignItems: "center", gap: 14, padding: 16, minHeight: 80 },
-  optionIcon: { width: 48, height: 48, borderRadius: 24, backgroundColor: "rgba(232,41,28,0.1)", alignItems: "center", justifyContent: "center" },
+  optionIcon: { width: 48, height: 48, borderRadius: 24, backgroundColor: "rgba(255,95,21,0.1)", alignItems: "center", justifyContent: "center" },
   optionIconSelected: { backgroundColor: theme.accent },
   optionCopy: { flex: 1, gap: 3 },
   optionTitle: { fontSize: 17, color: theme.text },

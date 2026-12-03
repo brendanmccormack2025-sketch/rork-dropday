@@ -1,5 +1,5 @@
 // template
-const tintColorLight = "#E8291C";
+const tintColorLight = "#FF5F15";
 
 export default {
   light: {

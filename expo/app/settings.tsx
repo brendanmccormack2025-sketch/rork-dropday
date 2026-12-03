@@ -433,15 +433,15 @@ const styles = StyleSheet.create({
 
   dangerDivider: {
     height: 1,
-    backgroundColor: "rgba(232,41,28,0.15)",
+    backgroundColor: "rgba(255,95,21,0.15)",
     marginVertical: 28,
   },
 
   dangerCard: {
-    backgroundColor: "rgba(232,41,28,0.06)",
+    backgroundColor: "rgba(255,95,21,0.06)",
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: "rgba(232,41,28,0.15)",
+    borderColor: "rgba(255,95,21,0.15)",
     overflow: "hidden",
   },
   dangerText: {

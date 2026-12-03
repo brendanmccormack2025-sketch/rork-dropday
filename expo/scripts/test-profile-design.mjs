@@ -14,7 +14,7 @@ function eq(name, actual, expected) {
 const read = (p) => readFileSync(new URL(p, import.meta.url), "utf8");
 
 eq("design tokens: radius 10 / 14 / 999, spacing 4-8-12-16-24-32, 16 pt side margins", [radius, Object.values(space), SIDE_MARGIN], [{ tile: 10, button: 14, pill: 999 }, [4, 8, 12, 16, 24, 32], 16]);
-eq("avatar ~88 pt; soft fills instead of borders", [AVATAR_SIZE, colors.fill, colors.primary], [88, "#ECEAE4", "#E8291C"]);
+eq("avatar ~88 pt; soft fills instead of borders", [AVATAR_SIZE, colors.fill, colors.primary], [88, "#ECEAE4", "#FF5F15"]);
 for (const w of [375, 390, 430]) {
   const t = gridTileSize(w);
   eq(`grid at ${w} pt: 3 columns + 2 pt gaps fit between the 16 pt margins, 9:16 tiles`, [GRID_COLUMNS, GRID_GAP, t.width * 3 + GRID_GAP * 2 <= w - 2 * SIDE_MARGIN, Math.abs(t.height / t.width - 16 / 9) < 0.01], [3, 2, true, true]);

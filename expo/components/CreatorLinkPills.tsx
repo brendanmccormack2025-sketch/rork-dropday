@@ -13,9 +13,9 @@ import {
 
 function KindIcon({ kind }: { kind: CreatorLinkKind }) {
   const common = { size: 12, strokeWidth: 2 } as const;
-  if (kind === "instagram") return <Instagram color="#E8291C" {...common} />;
+  if (kind === "instagram") return <Instagram color="#FF5F15" {...common} />;
   if (kind === "tiktok") return <Music2 color={theme.text} {...common} />;
-  if (kind === "youtube") return <Youtube color="#E8291C" {...common} />;
+  if (kind === "youtube") return <Youtube color="#FF5F15" {...common} />;
   return <Globe color={theme.accent} {...common} />;
 }
 

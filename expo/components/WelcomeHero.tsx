@@ -87,7 +87,7 @@ export default function WelcomeHero() {
 
   const cards: CardSpec[] = [
     {
-      colors: ["#FFB199", "#FF6B5E"],
+      colors: ["#FFC59E", "#FF8A4C"],
       rotate: "-11deg",
       x: -96,
       y: 22,

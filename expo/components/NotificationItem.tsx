@@ -71,7 +71,7 @@ export default function NotificationItem({
   let icon = <Bell color={theme.textMuted} size={15} strokeWidth={2} />;
   let actionText = "";
   if (notif.type === "like") {
-    icon = <Heart color="#E8291C" size={15} strokeWidth={2} fill="#E8291C" />;
+    icon = <Heart color="#FF5F15" size={15} strokeWidth={2} fill="#FF5F15" />;
     // Like-collapse: one row per post; N = other likers beyond the displayed actor
     const others = notif.extra_count ?? 0;
     actionText =

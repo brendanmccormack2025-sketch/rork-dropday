@@ -30,8 +30,9 @@ export default function WelcomeScreen() {
 
         <Animated.View style={{ opacity: enter, transform: [{ translateY: rise }] }}>
           <UiText weight={800} style={styles.headline} accessibilityRole="header">
-            A place where normal people become <UiText weight={800} style={styles.headlineAccent}>content creators</UiText>
+            Build something <UiText weight={800} style={styles.headlineAccent}>before the world knows.</UiText>
           </UiText>
+          <UiText style={styles.subline}>Everyone has a side project. Start yours with strangers first.</UiText>
         </Animated.View>
 
         <Animated.View style={[styles.actions, { opacity: enter }]}>
@@ -61,6 +62,7 @@ const styles = StyleSheet.create({
   hero: { flex: 1, alignItems: "center", justifyContent: "center" },
   headline: { color: theme.text, fontSize: 34, lineHeight: 40, letterSpacing: -0.8 },
   headlineAccent: { color: theme.accent, fontSize: 34, lineHeight: 40, letterSpacing: -0.8 },
+  subline: { color: theme.textMuted, fontSize: 16, lineHeight: 22, marginTop: 10 },
   actions: { gap: 12, paddingTop: 28, paddingBottom: 8 },
   legal: { color: theme.textDim, fontSize: 12, textAlign: "center", marginTop: 4, lineHeight: 17 },
   legalLink: { color: theme.text, fontWeight: "700" as const },

@@ -1457,7 +1457,7 @@ const styles = StyleSheet.create({
   cutDotSelected: { backgroundColor: theme.text },
   band: { backgroundColor: "rgba(242,140,40,0.28)" },
   ghostOut: { backgroundColor: "rgba(31,168,77,0.38)" },
-  ghostCut: { backgroundColor: "rgba(232,41,28,0.34)" },
+  ghostCut: { backgroundColor: "rgba(255,95,21,0.34)" },
   wave: { position: "absolute", top: 0, height: LANE_H },
   frameBar: { position: "absolute", left: 0, width: BAR_BASE, height: FRAME_LINE, backgroundColor: theme.accent },
   handle: { position: "absolute", left: 0, top: LANE_TOP, width: HANDLE_W, height: LANE_H, backgroundColor: theme.accent, alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 3 },

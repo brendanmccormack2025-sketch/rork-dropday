@@ -100,7 +100,7 @@
       [
         "expo-notifications",
         {
-          "color": "#E8291C"
+          "color": "#FF5F15"
         }
       ],
       "expo-image",

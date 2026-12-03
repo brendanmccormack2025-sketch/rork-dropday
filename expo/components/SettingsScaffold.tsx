@@ -74,7 +74,7 @@ export const settingsStyles = StyleSheet.create({
     width: 76,
     height: 76,
     borderRadius: 38,
-    backgroundColor: "rgba(232,41,28,0.10)",
+    backgroundColor: "rgba(255,95,21,0.10)",
     alignItems: "center" as const,
     justifyContent: "center" as const,
     alignSelf: "center" as const,
@@ -82,7 +82,7 @@ export const settingsStyles = StyleSheet.create({
     marginBottom: 4,
   },
   center: { textAlign: "center" as const },
-  error: { color: "#E8291C", fontSize: 13 },
+  error: { color: "#D93025", fontSize: 13 },
   ok: { color: theme.success, fontSize: 13 },
 });
 

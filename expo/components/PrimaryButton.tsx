@@ -50,7 +50,7 @@ export default function PrimaryButton({
         ]}
       >
         <LinearGradient
-          colors={["#F0402F", "#E8291C", "#C91F14"]}
+          colors={["#FF7A3D", "#FF5F15", "#E04E0A"]}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 0 }}
           style={styles.gradient}

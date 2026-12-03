@@ -64,6 +64,6 @@ const styles = StyleSheet.create({
   failedText: { flexShrink: 1, maxWidth: 240, gap: 2 },
   detail: { color: "rgba(255,255,255,0.7)", fontSize: 11 },
   text: { color: "#fff", fontSize: 13, fontWeight: "600" },
-  retry: { color: "#FF6B5E", fontSize: 13, fontWeight: "800" },
+  retry: { color: "#FF8A4C", fontSize: 13, fontWeight: "800" },
   dismiss: { color: "rgba(255,255,255,0.6)", fontSize: 13, fontWeight: "700" },
 });

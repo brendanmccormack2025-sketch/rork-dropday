@@ -5703,7 +5703,7 @@ export default function EditScreen() {
                         accessibilityRole="button"
                         accessibilityLabel={tool.label}
                       >
-                        <UiText style={[styles.eBarLabel, tool.id === "done" && { color: "#fff", fontWeight: "900" }, tool.id === "deleteLine" && { color: "#FF6B5E" }]} numberOfLines={1}>
+                        <UiText style={[styles.eBarLabel, tool.id === "done" && { color: "#fff", fontWeight: "900" }, tool.id === "deleteLine" && { color: "#FF8A4C" }]} numberOfLines={1}>
                           {tool.label}
                         </UiText>
                       </Pressable>
@@ -5751,7 +5751,7 @@ export default function EditScreen() {
               size={20}
               color={
                 dragOverlayInfo.centerY > 0.88
-                  ? "#E8291C"
+                  ? "#FF5F15"
                   : theme.textDim
               }
             />
@@ -6015,7 +6015,7 @@ const styles = StyleSheet.create({
   eNextText: { color: "#fff", fontSize: 16, fontWeight: "900" as const },
   cutActionRow: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 8 },
   cutActionRowHidden: { opacity: 0 },
-  deletePartBtn: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, minHeight: 48, backgroundColor: "#E8291C" },
+  deletePartBtn: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, minHeight: 48, backgroundColor: "#FF5F15" },
   undoCutBtn: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, minHeight: 48, backgroundColor: theme.text },
   cutActionText: { color: "#fff", fontSize: 15, fontWeight: "900" as const },
   cutActionClose: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
@@ -6124,7 +6124,7 @@ const styles = StyleSheet.create({
     minHeight: 44,
   },
   toolBtnActive: {
-    backgroundColor: "rgba(232,41,28,0.1)",
+    backgroundColor: "rgba(255,95,21,0.1)",
   },
   toolBtnOff: {
     opacity: 0.3,
@@ -6239,12 +6239,12 @@ const styles = StyleSheet.create({
     fontWeight: "600" as const,
   },
   bannerError: {
-    backgroundColor: "rgba(232,41,28,0.12)",
+    backgroundColor: "rgba(255,95,21,0.12)",
     borderRadius: 14,
     paddingHorizontal: 14,
     paddingVertical: 10,
     borderWidth: 1,
-    borderColor: "rgba(232,41,28,0.25)",
+    borderColor: "rgba(255,95,21,0.25)",
   },
   matureRow: {
     flexDirection: "row",
@@ -6394,7 +6394,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   textActionBtnDanger: {
-    backgroundColor: "rgba(232,41,28,0.08)",
+    backgroundColor: "rgba(255,95,21,0.08)",
   },
   textActionLabel: {
     color: theme.textMuted,
@@ -6403,7 +6403,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.2,
   },
   textActionLabelDanger: {
-    color: "#E8291C",
+    color: "#FF5F15",
   },
 
   // ── Drag-to-trash zone ──
@@ -6422,8 +6422,8 @@ const styles = StyleSheet.create({
     zIndex: 300,
   },
   trashZoneActive: {
-    backgroundColor: "rgba(232,41,28,0.15)",
-    borderTopColor: "rgba(232,41,28,0.35)",
+    backgroundColor: "rgba(255,95,21,0.15)",
+    borderTopColor: "rgba(255,95,21,0.35)",
   },
   trashLabel: {
     color: theme.textMuted,
@@ -6431,6 +6431,6 @@ const styles = StyleSheet.create({
     fontWeight: "700" as const,
   },
   trashLabelActive: {
-    color: "#E8291C",
+    color: "#FF5F15",
   },
 });

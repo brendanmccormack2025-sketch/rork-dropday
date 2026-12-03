@@ -1075,7 +1075,7 @@ export default function TimelineEditor({
       {/* ── Drag overlay (captures touch after long-press) ── */}
       {dragState && (
         <View
-          style={[styles.dragOverlay, { backgroundColor: "rgba(232,41,28,0.3)", borderWidth: 2, borderColor: "red" }]}
+          style={[styles.dragOverlay, { backgroundColor: "rgba(255,95,21,0.3)", borderWidth: 2, borderColor: "red" }]}
           {...dragPan.panHandlers}
         />
       )}
