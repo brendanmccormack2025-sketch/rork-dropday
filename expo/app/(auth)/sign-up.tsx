@@ -27,7 +27,7 @@ export default function SignUpScreen() {
   const { signUpWithEmail, signInWithApple } = useAuth();
   // Sign in with Apple is the main way to create an account; email stays as the other way (and on phones without Apple)
   const appleAvailable = useAppleAvailable();
-  const [withEmail, setWithEmail] = useState(false);
+  const withEmail = false;
   const [username, setUsername] = useState<string>("");
   const [email, setEmail] = useState<string>("");
   const [password, setPassword] = useState<string>("");
@@ -183,11 +183,8 @@ export default function SignUpScreen() {
                     onPress={() => signInWithApple({ agreedToTerms, ageConfirmed13Plus: ageConfirmed })}
                     onError={setError}
                   />
-                  <Pressable onPress={() => { setError(null); setWithEmail(true); }} style={styles.switch} hitSlop={6}>
-                    <UiText style={styles.switchText}>
-                      <UiText weight={800} style={styles.switchAccent}>Sign up with email instead</UiText>
-                    </UiText>
-                  </Pressable>
+                  {/* No email sign-up where Sign in with Apple works: one way in, an account per Apple ID (harder to make in bulk
+                      than an email). The email form only shows where Apple is unavailable. Email SIGN-IN stays for older accounts. */}
                   <Pressable onPress={() => router.replace("/(auth)/sign-in")} style={styles.switch} hitSlop={6}>
                     <UiText style={styles.switchText}>
                       Already have an account? <UiText weight={800} style={styles.switchAccent}>Sign in</UiText>

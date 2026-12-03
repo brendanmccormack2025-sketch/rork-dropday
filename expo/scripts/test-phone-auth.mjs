@@ -15,7 +15,7 @@ assert.notEqual(contactsFingerprint(["+1", "+2"], []), contactsFingerprint(["+1"
 const read = (p) => readFileSync(new URL(p, import.meta.url), "utf8");
 const signup = read("../app/(auth)/sign-up.tsx"), signin = read("../app/(auth)/sign-in.tsx"), layout = read("../app/_layout.tsx"), contacts = read("../lib/contacts.ts"), settings = read("../app/settings/contacts.tsx");
 assert.ok(/AppleSignInButton/.test(signup) && /disabled=\{!agreedToTerms \|\| !ageConfirmed\}/.test(signup), "sign-up: Apple first, after the two consents");
-assert.ok(/Sign up with email instead/.test(signup), "email stays as the other way");
+assert.ok(!/Sign up with email instead/.test(signup) && /appleAvailable && !withEmail/.test(signup), "no email sign-up where Apple works (the email form only where Apple is unavailable)");
 assert.ok(/AppleSignInButton kind="sign-in"/.test(signin) && /label="Email"/.test(signin), "sign-in: Apple and email");
 assert.ok(!existsSync(new URL("../app/verify-phone.tsx", import.meta.url)) && !/verify-phone/.test(layout), "no SMS verify step");
 assert.match(layout, /needsUsername/, "a new Apple account picks a username first");
