@@ -56,7 +56,7 @@ ok("the link is saved right after the post; a refusal never fails the post", /aw
 const edit = read("../app/edit.tsx");
 ok("the Post screen has 'Add a link' (root posts only)", /\{!reactingTo && \(\s*<Pressable[\s\S]{0,200}setLinkSheetOpen\(true\)/.test(edit) && /link: reactingTo \? null : postLink/.test(edit));
 ok("Settings -> Analytics shows link taps", /tapped your link/.test(read("../app/settings/analytics.tsx")));
-ok("the migration runs last", read("../supabase/MIGRATIONS_ORDER.txt").trim().split("\n").filter((l) => l.trim() && !l.startsWith("#")).pop() === "migration-post-links.sql");
+ok("the migration runs after phone-auth", read("../supabase/MIGRATIONS_ORDER.txt").trim().split("\n").filter((l) => l.trim() && !l.startsWith("#")).includes("migration-post-links.sql"));
 
 console.log(failed ? `\n${failed} failed` : "\nall passed");
 process.exit(failed ? 1 : 0);

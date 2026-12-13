@@ -472,6 +472,34 @@ if (!BIN) {
         eq("a deleted post takes its link and taps with it", q(`select (select count(*) from public.post_promo_links where post_id='${P(88)}')||','||(select count(*) from public.post_promo_link_taps where post_id='${P(88)}')`), "0,0");
       }
 
+      // ── 11. TRYAL HOUR (migration-tryal-hour.sql): 8-9 PM in the poster's own time zone; counts and summary only ──
+      {
+        const th = join(sqlDir, "migration-tryal-hour.sql");
+        const t1 = psqlFile("t", th), t2 = psqlFile("t", th);
+        if (/ERROR/.test(t1.stderr + t2.stderr)) console.log((t1.stderr + t2.stderr).split("\n").filter((l) => /ERROR/.test(l)).slice(0, 8).join("\n"));
+        eq("the Tryal Hour file applies cleanly, and again (idempotent)", [/ERROR/.test(t1.stderr), /ERROR/.test(t2.stderr)], [false, false]);
+        // a fixed-offset zone where it is 8 PM right now, and one where it is not
+        const norm = (o) => (o > 14 ? o - 24 : o < -12 ? o + 24 : o);
+        const off = norm(20 - new Date().getUTCHours());
+        const zone = (o) => (o === 0 ? "Etc/GMT" : `Etc/GMT${o > 0 ? "-" : "+"}${Math.abs(o)}`);
+        const evening = zone(off), morning = zone(norm(off + 3));
+        setup();
+        const mk = (n, creator, tz, parent = null) => Q(`insert into public.posts (id, user_id, media_url, media_type, poster_timezone${parent ? ", parent_post_id" : ""}) values ('${P(n)}','${U(creator)}','https://x.supabase.co/storage/v1/object/public/drops/p${n}.mp4','video', ${tz === null ? "null" : `'${tz}'`}${parent ? `, '${P(parent)}'` : ""})`);
+        mk(95, 1, evening); mk(96, 6, morning); mk(97, 7, "Not/AZone"); mk(98, 7, null); mk(99, 6, evening, 95);
+        const flag = (n) => q(`select tryal_hour||','||coalesce(tryal_hour_date::text,'-') from public.posts where id='${P(n)}'`);
+        ok("a post made at 8 PM in the poster's zone is a Tryal Hour post, dated that local night", flag(95).startsWith("true,") && flag(95) !== "true,-");
+        eq("other hours, an unknown zone and no zone are not (and nothing fails)", [flag(96), flag(97), flag(98)], ["false,-", "false,-", "false,-"]);
+        eq("a reaction is never a Tryal Hour post", flag(99), "false,-");
+        Q(`update public.posts set tryal_hour = true where id='${P(96)}'`);
+        eq("an update can't turn a post into one", flag(96), "false,-");
+        eq("live count: creators who posted in Tryal Hour in the last hour (a count, no names)", as(U(6), `select public.tryal_hour_live()`).out, "1");
+        Q(`insert into public.likes (user_id, post_id) values ('${U(6)}','${P(95)}'), ('${U(1)}','${P(95)}')`);
+        Q(`insert into public.post_view_stats (post_id, viewer_id, watch_ms, duration_ms) values ('${P(95)}','${U(6)}',5000,8000), ('${P(95)}','${U(7)}',3000,8000)`);
+        eq("my summary: 1 post, 2 views, 1 like (my own never counts), 1 reaction, 0 survived", as(U(1), `select posts||','||views||','||likes||','||reactions||','||survived from public.my_tryal_hour_summary()`).out, "1,2,1,1,0");
+        eq("someone else gets no summary of my posts", as(U(6), `select count(*) from public.my_tryal_hour_summary()`).out, "0");
+        ok("apps can't call the time-zone helper directly", !as(U(1), `select * from public.tryal_hour_local('UTC')`).ok);
+      }
+
       ok("the new internals are not callable by apps", ["trial_is_supporter(gen_random_uuid(), gen_random_uuid())", "trial_supporter_creators(gen_random_uuid())", "trial_is_fan(gen_random_uuid(), gen_random_uuid())", "chat_check_stranger(gen_random_uuid(), gen_random_uuid())"].every((f) => !as(U(6), `select public.${f}`).ok));
       }
     }

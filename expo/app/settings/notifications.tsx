@@ -7,6 +7,7 @@ import { theme } from "@/constants/theme";
 import { getPushPrefs, registerForPush, setPushPrefs } from "@/lib/push";
 import { DEFAULT_PUSH_PREFS, PUSH_PREF_ROWS, type PushPrefs } from "@/lib/pushCore";
 import { useAuth } from "@/providers/AuthProvider";
+import { getTryalHourNotify, setTryalHourNotify } from "@/lib/tryalHourNotify";
 
 /** Settings → Notifications: what Tryal may send to this phone. */
 export default function NotificationSettingsScreen() {
@@ -14,6 +15,11 @@ export default function NotificationSettingsScreen() {
   const [prefs, setPrefs] = useState<PushPrefs>(DEFAULT_PUSH_PREFS);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  // Tryal Hour: a reminder the phone schedules itself, 8 PM in your own time zone
+  const [tryalHour, setTryalHour] = useState<boolean>(true);
+  useEffect(() => {
+    void getTryalHourNotify().then(setTryalHour);
+  }, []);
 
   useEffect(() => {
     getPushPrefs()
@@ -50,6 +56,10 @@ export default function NotificationSettingsScreen() {
       {loading ? <ActivityIndicator color={theme.accent} /> : null}
       {row("Push notifications", prefs.enabled, (v) => void change({ enabled: v }))}
       {PUSH_PREF_ROWS.map((r) => row(r.label, prefs[r.key], (v) => void change({ [r.key]: v } as Partial<PushPrefs>), !prefs.enabled, r.hint))}
+      {row("Tryal Hour", tryalHour, (v) => {
+        setTryalHour(v);
+        void setTryalHourNotify(v);
+      }, false, "A reminder at 8 PM your time, when everyone posts and watches together.")}
       {error ? <UiText style={s.error}>{error}</UiText> : null}
       <UiText style={s.text}>Also allow notifications for Tryal in your phone's Settings.</UiText>
     </SettingsScaffold>

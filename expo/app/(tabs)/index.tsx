@@ -34,6 +34,10 @@ import { useNotifications } from "@/providers/NotificationsProvider";
 import { useUnreadMessages } from "@/hooks/useUnreadMessages";
 import SendToFriendSheet from "@/components/SendToFriendSheet";
 import { supabase } from "@/lib/supabase";
+import { useAuth } from "@/providers/AuthProvider";
+import { TryalHourPill, TryalHourSummaryCard } from "@/components/TryalHour";
+import { TRYAL_HOUR_POSTED_BANNER, tryalHourState } from "@/lib/tryalHour";
+import { scheduleTryalHourResults } from "@/lib/tryalHourNotify";
 
 const { height: SCREEN_H, width: SCREEN_W } = Dimensions.get("window");
 const FREE_VIEWS_BEFORE_GATE = 5;
@@ -55,10 +59,16 @@ export default function FeedScreen() {
   const [sharePost, setSharePost] = useState<Post | null>(null);
   const isFirstFocusRef = useRef<boolean>(true);
   const [bannerVisible, setBannerVisible] = useState<boolean>(false);
+  const [bannerTryalHour, setBannerTryalHour] = useState<boolean>(false);
+  const { user } = useAuth();
 
-  // "Your post is on Trial" banner after a root post is published (not reactions).
+  // "Your post is on Trial" banner after a root post is published (not reactions). During Tryal Hour it nudges the
+  // creator to watch others too, and puts tonight's "results are in" notification on the phone.
   useEffect(() => {
     if (!postedBannerAt) return;
+    const live = tryalHourState(new Date()).live;
+    setBannerTryalHour(live);
+    if (live) void scheduleTryalHourResults();
     setBannerVisible(true);
     const t = setTimeout(() => setBannerVisible(false), 6000);
     return () => clearTimeout(t);
@@ -166,6 +176,7 @@ export default function FeedScreen() {
                 </Pressable>
               </View>
             </View>
+            <TryalHourPill />
           </SafeAreaView>
         }
         emptyComponent={<EmptyState error={feedError} onRetry={() => void refreshFeed()} onCreate={() => router.push("/camera")} />}
@@ -181,6 +192,8 @@ export default function FeedScreen() {
 
       <SendToFriendSheet post={sendPost} onClose={() => setSendPost(null)} />
 
+      <TryalHourSummaryCard userId={user?.id} />
+
       {bannerVisible ? (
         <SafeAreaView edges={["top"]} pointerEvents="box-none" style={styles.bannerWrap}>
           <Pressable
@@ -190,7 +203,7 @@ export default function FeedScreen() {
             accessibilityLabel="Dismiss"
           >
             <UiText style={styles.bannerText}>
-              Your post is on Tryal. If it survives, it's pushed to more people for 24 hours.
+              {bannerTryalHour ? TRYAL_HOUR_POSTED_BANNER : "Your post is on Tryal. If it survives, it's pushed to more people for 24 hours."}
             </UiText>
             <X color="#fff" size={16} />
           </Pressable>

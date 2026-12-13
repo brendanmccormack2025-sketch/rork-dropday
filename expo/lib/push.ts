@@ -10,6 +10,7 @@ import { Platform } from "react-native";
 
 import { EXPO_TOKEN_RE, normalizePrefs, routeFromPushData, type PushPrefs } from "@/lib/pushCore";
 import { supabase } from "@/lib/supabase";
+import { recordMetric } from "@/lib/clientErrors";
 
 type NotificationsModule = typeof import("expo-notifications");
 
@@ -95,6 +96,9 @@ export function installPushHandlers(open: (route: string) => void): () => void {
       handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: false, shouldSetBadge: false }),
     });
     const sub = N.addNotificationResponseReceivedListener((response) => {
+      const data = response.notification.request.content.data as { kind?: unknown } | undefined;
+      // Tryal Hour: count the opens (success metric: notification open rate)
+      if (typeof data?.kind === "string" && data.kind.startsWith("tryal_hour")) void recordMetric("tryalHourOpen", { kind: data.kind });
       const route = routeFromPushData(response.notification.request.content.data);
       if (route) open(route);
     });

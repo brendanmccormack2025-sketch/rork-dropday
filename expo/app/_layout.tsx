@@ -49,6 +49,7 @@ import { redeemPendingInvite } from "@/lib/invite";
 import { setPerfScreen, startPerfWatch } from "@/lib/perfWatch";
 import { scheduleLaunchCleanup } from "@/lib/storageCleanup";
 import { installPushHandlers, registerForPush, watchPushToken } from "@/lib/push";
+import { syncTryalHourNotification } from "@/lib/tryalHourNotify";
 import { contactsPromptKey, phonePromptKey } from "@/lib/phonePrompt";
 import { PostsProvider } from "@/providers/PostsProvider";
 import { GroupsProvider } from "@/providers/GroupsProvider";
@@ -122,7 +123,8 @@ function AuthGate({ children }: { children: React.ReactNode }) {
     phoneStepChecked.current = id;
     void syncContactsIfDue(id);
     void redeemPendingInvite();   // an invite link opened before the account existed
-    void registerForPush(id);     // ask once, then save this phone's Expo push token for the account
+    // ask once, save the push token, then put the 8 PM Tryal Hour reminder on the phone (if allowed and not turned off)
+    void registerForPush(id).then(() => syncTryalHourNotification());     // ask once, then save this phone's Expo push token for the account
     const contactsStep = () => AsyncStorage.multiGet([phonePromptKey(id), contactsPromptKey(id)]).then(async ([[, phoneSeen], [, contactsSeen]]) => {
       if (!phoneSeen) {
         router.push("/onboarding-phone" as never); // it goes on to the contacts step
