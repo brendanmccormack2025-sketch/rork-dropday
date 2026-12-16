@@ -47,6 +47,18 @@ const refrain = [["I", 0, 100], ["will", 120, 300], ["not", 320, 500], ["give", 
   .map(([text, startMs, endMs]) => ({ text, startMs, endMs }));
 eq("a refrain with no pause is kept", planRetakeCuts(refrain).length, 0);
 
+// Your recording: "I just downloaded trial" three times, the recognizer stretching each word over the pause after it.
+const stretched = [
+  ["I", 300, 420], ["just", 420, 700], ["downloaded", 700, 1250], ["trial", 1250, 2300],
+  ["I", 2300, 2420], ["just", 2420, 2700], ["downloaded", 2700, 3250], ["trial", 3250, 4400],
+  ["I", 4400, 4520], ["just", 4520, 4800], ["downloaded", 4800, 5350], ["trial", 5350, 5900], ["and", 5950, 6100], ["it's", 6150, 6300], ["great.", 6350, 6800],
+].map(([text, startMs, endMs]) => ({ text, startMs, endMs }));
+eq("stretched word times alone hide the pause", planRetakeCuts(stretched).length, 0);
+const audioPauses = [{ startMs: 1700, endMs: 2280 }, { startMs: 3700, endMs: 4380 }];
+eq("the audio's pauses find both earlier takes", planRetakeCuts(stretched, audioPauses).map((d) => [d.sourceStartMs, d.sourceEndMs]), [[180, 2240], [2300, 4340]]);
+eq("a short breath in the audio is not a pause", planRetakeCuts(stretched, [{ startMs: 2100, endMs: 2280 }]).length, 0);
+eq("a refrain stays even with audio data that shows no pause", planRetakeCuts(refrain, [{ startMs: 900, endMs: 950 }]).length, 0);
+
 // The model knows the new kind of cut, and the Cuts sheet shows a switch for it.
 eq("retakeCut is a decision type and a cut type", [DECISION_TYPES.includes("retakeCut"), CUT_TYPES.includes("retakeCut")], [true, true]);
 eq("Cuts sheet row", cutsRows(newEditState("file:///a.mov", cuts), { owner: false }).find((r) => r.id === "retakes"), { id: "retakes", label: "Repeated takes", types: ["retakeCut"], count: 2, enabled: true });

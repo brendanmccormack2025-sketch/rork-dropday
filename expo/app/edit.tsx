@@ -158,7 +158,7 @@ import { planStretchedUms, type StretchedReport } from "@/lib/autoEdit/stretched
 import { analyzeAdjacent, type AdjacentFinding } from "@/lib/autoEdit/adjacentSounds";
 import { analyzeUnexplained, blockUmsOverlapping, nonWordStretchReport, silenceThresholdDb, speechMedianDb, type ClassifiedSound, type NonWordStretch } from "@/lib/autoEdit/classifySound";
 import { planFillerCuts } from "@/lib/autoEdit/fillerCuts";
-import { planRetakeCuts } from "@/lib/autoEdit/retakeCuts";
+import { MIN_AUDIO_PAUSE_MS, planRetakeCuts } from "@/lib/autoEdit/retakeCuts";
 import { emphasisLogEntries, planEmphasis } from "@/lib/autoEdit/emphasisMoments";
 import { planHookTrim } from "@/lib/autoEdit/hookTrim";
 import { silenceCutsFromDetection } from "@/lib/autoEdit/silenceCuts";
@@ -4157,7 +4157,7 @@ export default function EditScreen() {
         if (guarded.shortened + guarded.split + guarded.dropped > 0 || guarded.distrusted) {
           console.log("[wordGuard]", JSON.stringify({ shortened: guarded.shortened, split: guarded.split, dropped: guarded.dropped, distrusted: !!guarded.distrusted }));
         }
-        const planned = editChoice.cleanup ? [...planHookTrim(words, durationMs), ...planFillerCuts(words), ...planRetakeCuts(words)] : [];
+        const planned = editChoice.cleanup ? [...planHookTrim(words, durationMs), ...planFillerCuts(words), ...planRetakeCuts(words, detectSilences(loud.windows, durationMs / Math.max(1, loud.windows.length), { durationMs, minSilenceMs: MIN_AUDIO_PAUSE_MS }).silences)] : [];
         const afterMethod1 = mergePlan(guarded.state, planned, ["hookTrim", "fillerCut", "retakeCut"]);
         // Laughs are protected first: no cut may remove time inside one.
         const protectPlan = planLaughProtection(sounds);

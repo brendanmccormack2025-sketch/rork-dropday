@@ -7,6 +7,9 @@
  * just before the earlier take's first word to just before the retake's first word, so a take abandoned halfway goes
  * too. Takes chain: a line said three times keeps only the third.
  *
+ * The pause is read from the words, or, because on-device recognition often stretches a word's end over the silence
+ * after it, from the audio: a silence of at least MIN_AUDIO_PAUSE_MS between the last word's start and the retake.
+ *
  * Two different sentences that only share their first words ("Maybe you don't..." / "Maybe you just...") are not
  * retakes: fewer than MIN_MATCH_WORDS match.
  *
@@ -21,6 +24,8 @@ export const MIN_MATCH_WORDS = 4;
 export const MAX_TAKE_MS = 30000;
 /** The silence before a retake: the creator stopped and started the line again. */
 export const MIN_PAUSE_MS = 500;
+/** A silence in the audio this long before the retake also counts as the pause (word end times can hide it). */
+export const MIN_AUDIO_PAUSE_MS = 300;
 /** How far before the earlier take's first word the cut starts (never into the word before it). */
 const LEAD_MS = 120;
 /** How far before the retake's first word the cut ends, so its first sound is kept. */
@@ -53,7 +58,17 @@ export function sharedWords(keys: string[], a: number, b: number): number {
   return matched;
 }
 
-export function planRetakeCuts(words: Word[]): Decision[] {
+export type PauseRange = { startMs: number; endMs: number };
+
+/** True when the creator paused before word j: by the word times, or by a silence in the audio. */
+function pausedBefore(list: Word[], j: number, silences: PauseRange[]): boolean {
+  const prev = list[j - 1]!;
+  const next = list[j]!;
+  if (next.startMs - prev.endMs >= MIN_PAUSE_MS) return true;
+  return silences.some((s) => Math.min(s.endMs, next.startMs) - Math.max(s.startMs, prev.startMs) >= MIN_AUDIO_PAUSE_MS);
+}
+
+export function planRetakeCuts(words: Word[], silences: PauseRange[] = []): Decision[] {
   const list = words.filter((w) => w.endMs > w.startMs).slice().sort((x, y) => x.startMs - y.startMs);
   const keys = list.map(key);
   const out: Decision[] = [];
@@ -61,8 +76,7 @@ export function planRetakeCuts(words: Word[]): Decision[] {
   while (i < list.length) {
     let retake = -1;
     for (let j = i + 1; j < list.length && list[j]!.startMs - list[i]!.startMs <= MAX_TAKE_MS; j++) {
-      const pause = list[j]!.startMs - list[j - 1]!.endMs;
-      if (pause >= MIN_PAUSE_MS && sharedWords(keys, i, j) >= MIN_MATCH_WORDS) {
+      if (pausedBefore(list, j, silences) && sharedWords(keys, i, j) >= MIN_MATCH_WORDS) {
         retake = j;
         break;
       }
