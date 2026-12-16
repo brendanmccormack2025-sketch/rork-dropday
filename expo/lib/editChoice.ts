@@ -27,7 +27,7 @@ export type EditFeature = "silence" | "cleanup" | "captions";
 /** The features offered under Customize, in order, with what each does (shown on the screen). */
 export const EDIT_FEATURES: ReadonlyArray<{ key: EditFeature; title: string; body: string }> = [
   { key: "silence", title: "Remove pauses", body: "Cuts the silent gaps between what you say." },
-  { key: "cleanup", title: "Trim ums and a slow start", body: "Cuts filler sounds like um and uh, and dead time before you start talking." },
+  { key: "cleanup", title: "Trim ums, retakes and a slow start", body: "Cuts filler sounds like um and uh, earlier takes of a line you said again, and dead time before you start talking." },
   { key: "captions", title: "Captions", body: "Adds captions of what you say. You can edit or turn them off later." },
 ];
 

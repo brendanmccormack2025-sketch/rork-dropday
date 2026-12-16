@@ -52,6 +52,7 @@ ok("Settings → Notifications has the Tryal Hour switch", /row\("Tryal Hour", t
 // the feed
 const feed = read("../app/(tabs)/index.tsx");
 ok("the pill sits under the feed header", /<TryalHourPill \/>/.test(feed));
+ok("no countdown: the pill shows only while Tryal Hour is on", /if \(!state\.live\) return null;/.test(read("../components/TryalHour.tsx")));
 ok("posting during Tryal Hour nudges you to watch others and schedules tonight's results", /bannerTryalHour \? TRYAL_HOUR_POSTED_BANNER/.test(feed) && /if \(live\) void scheduleTryalHourResults\(\)/.test(feed));
 ok("the summary card is on the feed", /<TryalHourSummaryCard userId=\{user\?\.id\} \/>/.test(feed));
 const sql = read("../supabase/migration-tryal-hour.sql");

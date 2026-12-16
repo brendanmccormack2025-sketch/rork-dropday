@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Alert, Modal, Pressable, StyleSheet, View } from "react-native";
+import { Modal, Pressable, StyleSheet, View } from "react-native";
 import { useRouter } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -31,9 +31,9 @@ function useNow(): Date {
 }
 
 /**
- * The Tryal Hour pill under the feed header: a countdown most of the day, and while it is on (8-9 PM your time) a live
- * tangerine pill with the minutes left and how many creators posted in the last hour (a real count). Tapping it while
- * live opens the camera.
+ * The Tryal Hour pill under the feed header, shown only while it is on (8-9 PM your time): a live tangerine pill with
+ * the minutes left and how many creators posted in the last hour (a real count). Tapping it opens the camera. The rest
+ * of the day nothing is shown (no countdown); the 8 PM reminder is the nudge.
  */
 export function TryalHourPill() {
   const router = useRouter();
@@ -51,27 +51,18 @@ export function TryalHourPill() {
   });
   const label = tryalHourLabel(state, state.live ? live.data ?? null : null);
 
-  const onPress = () => {
-    if (state.live) {
-      router.push("/camera" as never);
-      return;
-    }
-    Alert.alert(
-      "Tryal Hour",
-      "Every night from 8 to 9 PM your time, creators post and watch together. Post something, watch a few others, and see what strangers think.",
-    );
-  };
+  if (!state.live) return null;
 
   return (
     <Pressable
-      onPress={onPress}
+      onPress={() => router.push("/camera" as never)}
       hitSlop={8}
-      style={[styles.pill, state.live ? styles.pillLive : styles.pillIdle]}
+      style={[styles.pill, styles.pillLive]}
       accessibilityRole="button"
       accessibilityLabel={label}
     >
-      {state.live ? <View style={styles.dot} /> : null}
-      <UiText style={[styles.pillText, state.live ? styles.pillTextLive : null]} numberOfLines={1}>
+      <View style={styles.dot} />
+      <UiText style={[styles.pillText, styles.pillTextLive]} numberOfLines={1}>
         {label}
       </UiText>
     </Pressable>
@@ -150,7 +141,6 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     maxWidth: "92%",
   },
-  pillIdle: { backgroundColor: "rgba(0,0,0,0.35)" },
   pillLive: { backgroundColor: theme.accent },
   dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: "#fff" },
   pillText: { color: "rgba(255,255,255,0.9)", fontSize: 12, fontWeight: "700", flexShrink: 1 },
