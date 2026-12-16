@@ -23,6 +23,7 @@ export type DecisionType =
   | "silenceCut"
   | "hookTrim"
   | "fillerCut"
+  | "retakeCut"
   | "umCut"
   | "laughProtect"
   | "zoom"
@@ -136,11 +137,11 @@ export function setCaptionStyle(state: EditState, style: CaptionStyle): EditStat
   return { ...state, captionStyle: style };
 }
 
-export const DECISION_TYPES: DecisionType[] = ["silenceCut", "hookTrim", "fillerCut", "umCut", "laughProtect", "zoom", "caption", "audio"];
+export const DECISION_TYPES: DecisionType[] = ["silenceCut", "hookTrim", "fillerCut", "retakeCut", "umCut", "laughProtect", "zoom", "caption", "audio"];
 
 /** Laugh protection: padding, how far apart laugh sounds may be to stay one episode (see planLaughProtection), and the smallest cut piece worth keeping. */
 export const LAUGH_PROTECT_CONFIG = { padMs: 150, mergeGapMs: 4000, minCutMs: 120 };
-export const CUT_TYPES: DecisionType[] = ["silenceCut", "hookTrim", "fillerCut", "umCut"];
+export const CUT_TYPES: DecisionType[] = ["silenceCut", "hookTrim", "fillerCut", "retakeCut", "umCut"];
 
 export function isCutType(type: DecisionType): boolean {
   return CUT_TYPES.includes(type);

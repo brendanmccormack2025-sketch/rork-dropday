@@ -106,12 +106,12 @@ const final = (c, o) => renderSignature({ clips: c, captions: o, includeCaptions
   ];
   const s = newEditState("u", decisions);
   eq("the switches: Silences, Ums, Slow start/end, Protect laughs (Zooms are owner-only)", [cutsRows(s, { owner: false }).map((r) => r.label), cutsRows(s, { owner: true }).map((r) => r.label)], [
-    ["Silences", "Ums", "Slow start/end", "Protect laughs"], ["Silences", "Ums", "Slow start/end", "Protect laughs", "Zooms"],
+    ["Silences", "Ums", "Repeated takes", "Slow start/end", "Protect laughs"], ["Silences", "Ums", "Repeated takes", "Slow start/end", "Protect laughs", "Zooms"],
   ]);
   eq("each switch drives the same decision categories as before", cutsRows(s, { owner: true }).map((r) => [r.id, r.types]), [
-    ["silences", ["silenceCut"]], ["ums", ["umCut", "fillerCut"]], ["hook", ["hookTrim"]], ["protect", ["laughProtect"]], ["zooms", ["zoom"]],
+    ["silences", ["silenceCut"]], ["ums", ["umCut", "fillerCut"]], ["retakes", ["retakeCut"]], ["hook", ["hookTrim"]], ["protect", ["laughProtect"]], ["zooms", ["zoom"]],
   ]);
-  eq("the counts are the applied decisions of those categories", cutsRows(s, { owner: true }).map((r) => r.count), [2, 2, 1, 1, 1]);
+  eq("the counts are the applied decisions of those categories", cutsRows(s, { owner: true }).map((r) => r.count), [2, 2, 0, 1, 1, 1]);
   for (const row of cutsRows(s, { owner: true })) {
     const viaRow = setCutsRowEnabled(s, row, false);
     const viaCategories = row.types.reduce((acc, t) => setCategoryEnabled(acc, t, false), s);
@@ -127,7 +127,7 @@ const final = (c, o) => renderSignature({ clips: c, captions: o, includeCaptions
   eq("one cut reads \"1 cut\"", cutsSummary(newEditState("u", [makeDecision("silenceCut", 1000, 2000)]), 10000).text, "1 cut · saved 1.0 s");
   const orig = allCategoriesOff(s);
   eq("Restore all: nothing is cut (the original video), and every decision is kept for switching back on", [JSON.stringify(keepRangesOf(orig, D)), orig.decisions.length], [JSON.stringify([{ startMs: 0, endMs: D }]), 7]);
-  eq("the old category rows are untouched (they still work for the owner)", categoryRows(s, { owner: true, captionLines: 2, captionsOn: true }).length, 7);
+  eq("the old category rows are untouched (they still work for the owner)", categoryRows(s, { owner: true, captionLines: 2, captionsOn: true }).length, 8);
 }
 
 if (failed) {

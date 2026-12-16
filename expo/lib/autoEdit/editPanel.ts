@@ -5,7 +5,7 @@
  */
 import { CUT_TYPES, DECISION_TYPES, keepRangesOf, setCategoryEnabled, type DecisionType, type EditState } from "./decisions.ts";
 
-export type CategoryId = "cuts" | "hook" | "fillers" | "ums" | "protect" | "zooms" | "captions";
+export type CategoryId = "cuts" | "hook" | "fillers" | "retakes" | "ums" | "protect" | "zooms" | "captions";
 
 export type CategoryRow = {
   id: CategoryId;
@@ -20,6 +20,7 @@ const ROWS: Array<{ id: CategoryId; label: string; type: DecisionType; ownerOnly
   { id: "cuts", label: "Cuts", type: "silenceCut", ownerOnly: false },
   { id: "hook", label: "Hook", type: "hookTrim", ownerOnly: false },
   { id: "fillers", label: "Fillers", type: "fillerCut", ownerOnly: false },
+  { id: "retakes", label: "Repeated takes", type: "retakeCut", ownerOnly: false },
   { id: "ums", label: "Ums", type: "umCut", ownerOnly: false },
   { id: "protect", label: "Protect laughs", type: "laughProtect", ownerOnly: false },
   { id: "zooms", label: "Zooms", type: "zoom", ownerOnly: true },
@@ -71,7 +72,7 @@ export function isOriginalVideo(state: EditState): boolean {
 
 // ── The Cuts sheet (the old Review sheet and AI edits panel in one) ────────────────────────────
 
-export type CutsRowId = "silences" | "ums" | "hook" | "protect" | "zooms";
+export type CutsRowId = "silences" | "ums" | "retakes" | "hook" | "protect" | "zooms";
 
 export type CutsRow = {
   id: CutsRowId;
@@ -86,6 +87,7 @@ const CUTS_ROWS: Array<{ id: CutsRowId; label: string; types: DecisionType[]; ow
   { id: "silences", label: "Silences", types: ["silenceCut"], ownerOnly: false },
   // Ums: the method 2 ums and the method 1 filler words ("um", "uh") go together, as the two rows did before.
   { id: "ums", label: "Ums", types: ["umCut", "fillerCut"], ownerOnly: false },
+  { id: "retakes", label: "Repeated takes", types: ["retakeCut"], ownerOnly: false },
   { id: "hook", label: "Slow start/end", types: ["hookTrim"], ownerOnly: false },
   { id: "protect", label: "Protect laughs", types: ["laughProtect"], ownerOnly: false },
   { id: "zooms", label: "Zooms", types: ["zoom"], ownerOnly: true },
@@ -107,7 +109,7 @@ export function setCutsRowEnabled(state: EditState, row: Pick<CutsRow, "types">,
   return row.types.reduce((s, t) => setCategoryEnabled(s, t, value), state);
 }
 
-const CUT_TYPES_SHOWN: DecisionType[] = ["silenceCut", "umCut", "fillerCut", "hookTrim"];
+const CUT_TYPES_SHOWN: DecisionType[] = ["silenceCut", "umCut", "fillerCut", "retakeCut", "hookTrim"];
 
 /** "15 cuts · saved 35.2 s": the applied cuts that really remove footage, and the time they save. */
 export function cutsSummary(state: EditState, sourceDurationMs: number): { cuts: number; savedMs: number; text: string } {

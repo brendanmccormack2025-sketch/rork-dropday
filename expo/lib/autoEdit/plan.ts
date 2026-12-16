@@ -11,6 +11,7 @@ import { mergePlan, newEditState, type EditState } from "./decisions.ts";
 import { planLaughProtection } from "./laughProtection.ts";
 import { analyzeUnexplained, blockUmsOverlapping } from "./classifySound.ts";
 import { planFillerCuts } from "./fillerCuts.ts";
+import { planRetakeCuts } from "./retakeCuts.ts";
 import { planUmCuts } from "./umCuts.ts";
 import { planStretchedUms } from "./stretchedUms.ts";
 import { planHookTrim } from "./hookTrim.ts";
@@ -33,7 +34,7 @@ export function buildAiEditState(input: {
   const silence = planSilenceCuts(input.windows, WINDOW_MS, input.durationMs, input.silenceOptions);
   const decisions = silence.detection.savedMs >= AI_EDIT_MIN_SAVED_MS ? silence.decisions : [];
   if (input.words) {
-    decisions.push(...planHookTrim(input.words, input.durationMs), ...planFillerCuts(input.words));
+    decisions.push(...planHookTrim(input.words, input.durationMs), ...planFillerCuts(input.words), ...planRetakeCuts(input.words));
   }
   const base = newEditState(input.uri, decisions);
   if (!input.words) return base;

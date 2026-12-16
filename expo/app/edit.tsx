@@ -158,6 +158,7 @@ import { planStretchedUms, type StretchedReport } from "@/lib/autoEdit/stretched
 import { analyzeAdjacent, type AdjacentFinding } from "@/lib/autoEdit/adjacentSounds";
 import { analyzeUnexplained, blockUmsOverlapping, nonWordStretchReport, silenceThresholdDb, speechMedianDb, type ClassifiedSound, type NonWordStretch } from "@/lib/autoEdit/classifySound";
 import { planFillerCuts } from "@/lib/autoEdit/fillerCuts";
+import { planRetakeCuts } from "@/lib/autoEdit/retakeCuts";
 import { emphasisLogEntries, planEmphasis } from "@/lib/autoEdit/emphasisMoments";
 import { planHookTrim } from "@/lib/autoEdit/hookTrim";
 import { silenceCutsFromDetection } from "@/lib/autoEdit/silenceCuts";
@@ -4156,8 +4157,8 @@ export default function EditScreen() {
         if (guarded.shortened + guarded.split + guarded.dropped > 0 || guarded.distrusted) {
           console.log("[wordGuard]", JSON.stringify({ shortened: guarded.shortened, split: guarded.split, dropped: guarded.dropped, distrusted: !!guarded.distrusted }));
         }
-        const planned = editChoice.cleanup ? [...planHookTrim(words, durationMs), ...planFillerCuts(words)] : [];
-        const afterMethod1 = mergePlan(guarded.state, planned, ["hookTrim", "fillerCut"]);
+        const planned = editChoice.cleanup ? [...planHookTrim(words, durationMs), ...planFillerCuts(words), ...planRetakeCuts(words)] : [];
+        const afterMethod1 = mergePlan(guarded.state, planned, ["hookTrim", "fillerCut", "retakeCut"]);
         // Laughs are protected first: no cut may remove time inside one.
         const protectPlan = planLaughProtection(sounds);
         const protectedState = mergePlan(afterMethod1.state, protectPlan, ["laughProtect"]);
@@ -4176,7 +4177,7 @@ export default function EditScreen() {
         // AI planning is not an undo step: saved snapshots are re-planned, not extended.
         historyRef.current = mapHistory(historyRef.current, (snap) =>
           mergePlan(
-            mergePlan(mergePlan(guardSilenceCutsAgainstWords(snap, words).state, planned, ["hookTrim", "fillerCut"]).state, protectPlan, ["laughProtect"]).state,
+            mergePlan(mergePlan(guardSilenceCutsAgainstWords(snap, words).state, planned, ["hookTrim", "fillerCut", "retakeCut"]).state, protectPlan, ["laughProtect"]).state,
             umDecisions,
             ["umCut"],
           ).state,

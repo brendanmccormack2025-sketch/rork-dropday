@@ -47,7 +47,7 @@ function windowsOf(totalMs, stretches) {
 
   const state = newEditState(URI);
   const rowsUser = categoryRows(state, { owner: user.debugView, captionLines: 3, captionsOn: CAPTIONS_ON_BY_DEFAULT });
-  eq("the AI edits panel shows every cut type and captions to a regular user", rowsUser.map((r) => r.id), ["cuts", "hook", "fillers", "ums", "protect", "captions"]);
+  eq("the AI edits panel shows every cut type and captions to a regular user", rowsUser.map((r) => r.id), ["cuts", "hook", "fillers", "retakes", "ums", "protect", "captions"]);
   eq("...captions row: on, with the line count", rowsUser.find((r) => r.id === "captions"), { id: "captions", label: "Captions", type: "caption", count: 3, enabled: true });
   eq("the owner's panel adds Zooms (emphasis)", categoryRows(state, { owner: true, captionLines: 0, captionsOn: true }).map((r) => r.id).includes("zooms"), true);
   eq("a regular user's panel never has Zooms", rowsUser.some((r) => r.id === "zooms"), false);

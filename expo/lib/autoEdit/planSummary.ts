@@ -9,7 +9,7 @@ import { effectiveCutRanges, isActiveCut, keepRangesOf, type DecisionType, type 
 /** More than this share removed from a merged multi-clip video is not applied automatically. */
 export const MAX_AUTO_CUT_FRACTION = 0.6;
 
-const RULES: DecisionType[] = ["silenceCut", "hookTrim", "fillerCut", "umCut"];
+const RULES: DecisionType[] = ["silenceCut", "hookTrim", "fillerCut", "retakeCut", "umCut"];
 
 export type PlanSummary = {
   sourceMs: number;

@@ -33,7 +33,7 @@ export const EDIT_FEATURES: ReadonlyArray<{ key: EditFeature; title: string; bod
 
 export const EDIT_OPTIONS: ReadonlyArray<{ mode: EditMode; title: string; body: string }> = [
   { mode: "original", title: "Keep original", body: "Your video exactly as you recorded it. No cuts, no captions. You can still add text and trim it yourself." },
-  { mode: "auto", title: "AI edit my video", body: "Removes pauses, trims ums and a slow start, and adds captions. Everything is a suggestion you can undo." },
+  { mode: "auto", title: "AI edit my video", body: "Removes pauses, ums, repeated takes and a slow start, and adds captions. Everything is a suggestion you can undo." },
   { mode: "custom", title: "Customize my edit", body: "Pick which edits to apply." },
 ];
 

@@ -80,6 +80,9 @@ export function describeDecision(d: Decision): MarkerItem {
     case "fillerCut":
       label = `Filler '${payload.text ?? "filler"}'`;
       break;
+    case "retakeCut":
+      label = `Earlier take ${seconds(lengthMs)}`;
+      break;
     case "umCut":
       label = d.origin === "user" ? `Cut sound (${payload.cls === "um" ? "um?" : (payload.cls ?? "sound")})` : "Um";
       break;
